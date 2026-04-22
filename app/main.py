@@ -17,10 +17,13 @@ from app.routers import (
     campus_locations,
     chat,
     courses,
+    department_heads,
     departments,
+    deans,
     exams,
     faqs,
     financial,
+    professors,
     rag,
     schedules,
     students,
@@ -69,10 +72,13 @@ app.include_router(auth.router)
 app.include_router(campus_locations.router)
 app.include_router(chat.router)
 app.include_router(courses.router)
+app.include_router(department_heads.router)
 app.include_router(departments.router)
+app.include_router(deans.router)
 app.include_router(exams.router)
 app.include_router(faqs.router)
 app.include_router(financial.router)
+app.include_router(professors.router)
 app.include_router(rag.router)
 app.include_router(schedules.router)
 app.include_router(students.router)

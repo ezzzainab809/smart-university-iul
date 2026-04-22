@@ -5,6 +5,7 @@ from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
+from app.models.enums import ExamTypeEnum, SemesterTypeEnum
 
 
 class Exam(Base):
@@ -14,8 +15,12 @@ class Exam(Base):
     course_id: Mapped[int] = mapped_column(
         ForeignKey("courses.id", ondelete="CASCADE")
     )
-    semester: Mapped[str] = mapped_column(String(50))
-    exam_type: Mapped[str] = mapped_column(String(20))  # midterm | final | quiz
+    semester: Mapped[str] = mapped_column(
+        SemesterTypeEnum
+    )  # Fall, Spring, Summer, Winter
+    exam_type: Mapped[str] = mapped_column(
+        ExamTypeEnum
+    )  # midterm | final | quiz | practical
     exam_date: Mapped[date] = mapped_column()
     start_time: Mapped[time] = mapped_column()
     end_time: Mapped[time] = mapped_column()

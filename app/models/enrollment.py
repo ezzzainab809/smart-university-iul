@@ -1,10 +1,11 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import ForeignKey, String, func
+from sqlalchemy import ForeignKey, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
+from app.models.enums import EnrollmentStatusEnum, GradeEnum, SemesterTypeEnum
 
 
 class StudentEnrollment(Base):
@@ -17,11 +18,15 @@ class StudentEnrollment(Base):
     course_id: Mapped[int] = mapped_column(
         ForeignKey("courses.id", ondelete="CASCADE")
     )
-    semester: Mapped[str] = mapped_column(String(50))  # e.g. "Fall 2025"
-    grade: Mapped[Optional[str]] = mapped_column(String(5), nullable=True)
+    semester: Mapped[str] = mapped_column(
+        SemesterTypeEnum
+    )  # Fall, Spring, Summer, Winter (year is handled separately if needed)
+    grade: Mapped[Optional[str]] = mapped_column(
+        GradeEnum, nullable=True
+    )  # A+, A, A-, B+, etc.
     status: Mapped[str] = mapped_column(
-        String(20), default="enrolled"
-    )  # enrolled | completed | withdrawn | failed
+        EnrollmentStatusEnum, default="enrolled"
+    )  # enrolled | completed | withdrawn | failed | in_progress
     enrolled_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     student = relationship("Student", back_populates="enrollments")

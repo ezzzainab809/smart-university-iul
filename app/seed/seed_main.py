@@ -16,10 +16,22 @@ from app.models.campus_location import CampusLocation
 from app.models.course import Course, Prerequisite
 from app.models.degree_plan import DegreePlan, DegreePlanCourse
 from app.models.department import Department
+from app.models.department_head import DepartmentHead
+from app.models.dean import Dean
 from app.models.enrollment import StudentEnrollment
+from app.models.enums import (
+    ExamType,
+    Grade,
+    UserRole,
+    ProfessorTitle,
+    EnrollmentStatus,
+    SemesterType,
+)
 from app.models.exam import Exam
 from app.models.faq import FAQ
+from app.models.faculty import Faculty
 from app.models.financial import FinancialRecord, TuitionFee
+from app.models.professor import Professor
 from app.models.schedule import Schedule
 from app.models.student import Student
 from app.models.user import User
@@ -33,78 +45,241 @@ async def seed():
             print("Database already seeded. Skipping.")
             return
 
+        print("Seeding faculties...")
+        faculties = [
+            Faculty(
+                name="Faculty of Engineering and Technology",
+                code="FET",
+                description="Faculty of Engineering and Technology",
+                established_year=1990,
+            ),
+            Faculty(
+                name="Faculty of Sciences",
+                code="FS",
+                description="Faculty of Sciences",
+                established_year=1985,
+            ),
+            Faculty(
+                name="Faculty of Business and Management",
+                code="FBM",
+                description="Faculty of Business and Management",
+                established_year=1995,
+            ),
+        ]
+        db.add_all(faculties)
+        await db.flush()
+
         print("Seeding departments...")
+        fet = faculties[0]
+        fs = faculties[1]
+        fbm = faculties[2]
+
         departments = [
             Department(
                 name="Computer and Communications Engineering",
                 code="CCE",
                 description="Department of Computer and Communications Engineering",
-                head_of_department="Dr. Ahmad Khalil",
                 building="Engineering Building",
                 contact_email="cce@university.edu",
                 contact_phone="+961-1-234-5678",
+                faculty_id=fet.id,
             ),
             Department(
                 name="Computer Science",
                 code="CS",
                 description="Department of Computer Science",
-                head_of_department="Dr. Sara Mansour",
                 building="Science Building",
                 contact_email="cs@university.edu",
+                faculty_id=fs.id,
             ),
             Department(
                 name="Electrical Engineering",
                 code="EE",
                 description="Department of Electrical Engineering",
-                head_of_department="Dr. Omar Hassan",
                 building="Engineering Building",
+                faculty_id=fet.id,
             ),
             Department(
                 name="Mechanical Engineering",
                 code="ME",
                 description="Department of Mechanical Engineering",
-                head_of_department="Dr. Rami Jaber",
                 building="Engineering Building",
+                faculty_id=fet.id,
             ),
             Department(
                 name="Business Administration",
                 code="BA",
                 description="Department of Business Administration",
-                head_of_department="Dr. Lina Khoury",
                 building="Business Building",
+                faculty_id=fbm.id,
             ),
         ]
         db.add_all(departments)
+        await db.flush()
+
+        print("Seeding users, professors, department heads, and deans...")
+        admin_user = User(
+            email="admin@university.edu",
+            hashed_password=hash_password("admin123"),
+            role=UserRole.ADMIN.value,
+        )
+        db.add(admin_user)
+        await db.flush()
+
+        # Seed professors
+        professor_users = []
+        professor_data = [
+            ("Ahmad", "Khalil", departments[0].id, ProfessorTitle.PROFESSOR.value, "Artificial Intelligence"),
+            ("Sara", "Mansour", departments[1].id, ProfessorTitle.ASSOCIATE_PROFESSOR.value, "Machine Learning"),
+            ("Omar", "Hassan", departments[2].id, ProfessorTitle.PROFESSOR.value, "Power Systems"),
+            ("Rami", "Jaber", departments[3].id, ProfessorTitle.ASSISTANT_PROFESSOR.value, "Mechatronics"),
+            ("Lina", "Khoury", departments[4].id, ProfessorTitle.PROFESSOR.value, "Finance"),
+            ("Nadia", "Safi", departments[0].id, ProfessorTitle.LECTURER.value, "Database Systems"),
+            ("Karim", "Fares", departments[0].id, ProfessorTitle.ASSOCIATE_PROFESSOR.value, "Software Engineering"),
+            ("Hana", "Sabbagh", departments[0].id, ProfessorTitle.ASSISTANT_PROFESSOR.value, "Computer Networks"),
+        ]
+
+        for fname, lname, dept_id, title, spec in professor_data:
+            user = User(
+                email=f"{fname.lower()}.{lname.lower()}@university.edu",
+                hashed_password=hash_password("prof123"),
+                role=UserRole.PROFESSOR.value,
+            )
+            db.add(user)
+            professor_users.append((user, fname, lname, dept_id, title, spec))
+        await db.flush()
+
+        professors = []
+        for user, fname, lname, dept_id, title, spec in professor_users:
+            prof = Professor(
+                user_id=user.id,
+                employee_id=f"EMP{len(professors) + 100:04d}",
+                first_name=fname,
+                last_name=lname,
+                department_id=dept_id,
+                title=title,
+                specialization=spec,
+            )
+            db.add(prof)
+            professors.append(prof)
+        await db.flush()
+
+        # Seed department heads (separate from professors)
+        dept_head_user = User(
+            email="mahmoud.dean@university.edu",
+            hashed_password=hash_password("head123"),
+            role=UserRole.DEPARTMENT_HEAD.value,
+        )
+        db.add(dept_head_user)
+        await db.flush()
+
+        dept_head = DepartmentHead(
+            user_id=dept_head_user.id,
+            employee_id="DH001",
+            first_name="Mahmoud",
+            last_name="Al-Ahmad",
+            department_id=departments[0].id,
+            title="Department Head",
+            appointment_date=date(2020, 9, 1),
+            term_start=date(2023, 9, 1),
+        )
+        db.add(dept_head)
+        await db.flush()
+
+        # Link department head to department
+        departments[0].head_of_department_id = dept_head.id
+        await db.flush()
+
+        # Seed deans
+        dean_user = User(
+            email="farid.dean@university.edu",
+            hashed_password=hash_password("dean123"),
+            role=UserRole.DEAN.value,
+        )
+        db.add(dean_user)
+        await db.flush()
+
+        dean = Dean(
+            user_id=dean_user.id,
+            employee_id="DEAN001",
+            first_name="Farid",
+            last_name="El-Sayed",
+            faculty_id=fet.id,
+            title="Dean",
+            appointment_date=date(2018, 9, 1),
+            term_start=date(2023, 9, 1),
+        )
+        db.add(dean)
+        await db.flush()
+
+        print("Seeding students...")
+        student_users = []
+        for i, (fname, lname) in enumerate(
+            [
+                ("Mostafa", "Hussein"),
+                ("Ahmad", "Raad"),
+                ("Sara", "El-Amin"),
+                ("Omar", "Nasser"),
+                ("Lina", "Farhat"),
+            ]
+        ):
+            user = User(
+                email=f"{fname.lower()}.{lname.lower()}@students.university.edu",
+                hashed_password=hash_password("student123"),
+                role=UserRole.STUDENT.value,
+                rfid_tag=f"RFID{1001 + i}",
+            )
+            db.add(user)
+            student_users.append((user, fname, lname))
+
+        await db.flush()
+
+        students = []
+        for i, (user, fname, lname) in enumerate(student_users):
+            student = Student(
+                user_id=user.id,
+                student_number=f"202100{i + 1}",
+                first_name=fname,
+                last_name=lname,
+                department_id=departments[0].id,
+                degree_plan_id=None,  # Will set after creating degree plan
+                enrollment_year=2021,
+            )
+            db.add(student)
+            students.append(student)
         await db.flush()
 
         print("Seeding courses...")
         cce = departments[0]
         cs = departments[1]
 
+        # Assign professors to courses
+        prof_by_dept = {d.id: [p for p in professors if p.department_id == d.id] for d in departments}
+
         courses_data = [
             # CCE Courses
-            Course(code="CCE200", name="Digital Logic Design", credits=3, department_id=cce.id, semester_offered="Fall", description="Introduction to digital circuits, Boolean algebra, and logic gates."),
-            Course(code="CCE210", name="Data Structures", credits=3, department_id=cce.id, semester_offered="Fall", description="Arrays, linked lists, trees, graphs, sorting and searching algorithms."),
-            Course(code="CCE220", name="Computer Architecture", credits=3, department_id=cce.id, semester_offered="Spring", description="CPU design, memory hierarchy, instruction set architecture."),
-            Course(code="CCE230", name="Operating Systems", credits=3, department_id=cce.id, semester_offered="Fall", description="Process management, memory management, file systems, concurrency."),
-            Course(code="CCE240", name="Database Systems", credits=3, department_id=cce.id, semester_offered="Spring", description="Relational databases, SQL, normalization, transaction management."),
-            Course(code="CCE250", name="Computer Networks", credits=3, department_id=cce.id, semester_offered="Fall", description="OSI model, TCP/IP, routing, network security fundamentals."),
-            Course(code="CCE260", name="Software Engineering", credits=3, department_id=cce.id, semester_offered="Spring", description="Software development lifecycle, agile methodologies, UML, testing."),
-            Course(code="CCE270", name="Artificial Intelligence", credits=3, department_id=cce.id, semester_offered="Spring", description="Search algorithms, knowledge representation, machine learning basics."),
-            Course(code="CCE280", name="Web Development", credits=3, department_id=cce.id, semester_offered="Fall", description="HTML, CSS, JavaScript, backend frameworks, RESTful APIs."),
-            Course(code="CCE290", name="Embedded Systems", credits=3, department_id=cce.id, semester_offered="Spring", description="Microcontrollers, real-time systems, IoT fundamentals."),
-            Course(code="CCE300", name="Machine Learning", credits=3, department_id=cce.id, semester_offered="Fall", description="Supervised and unsupervised learning, neural networks, deep learning."),
-            Course(code="CCE310", name="Cybersecurity", credits=3, department_id=cce.id, semester_offered="Spring", description="Network security, cryptography, ethical hacking, security policies."),
-            Course(code="CCE400", name="Final Year Project I", credits=3, department_id=cce.id, semester_offered="Fall", description="First part of the capstone project. Proposal and design phase."),
-            Course(code="CCE410", name="Final Year Project II", credits=3, department_id=cce.id, semester_offered="Spring", description="Second part of the capstone project. Implementation and presentation."),
+            Course(code="CCE200", name="Digital Logic Design", credits=3, department_id=cce.id, semester_offered="Fall", description="Introduction to digital circuits, Boolean algebra, and logic gates.", instructor_id=professors[0].id if professors else None),
+            Course(code="CCE210", name="Data Structures", credits=3, department_id=cce.id, semester_offered="Fall", description="Arrays, linked lists, trees, graphs, sorting and searching algorithms.", instructor_id=professors[5].id if len(professors) > 5 else None),
+            Course(code="CCE220", name="Computer Architecture", credits=3, department_id=cce.id, semester_offered="Spring", description="CPU design, memory hierarchy, instruction set architecture.", instructor_id=professors[0].id if professors else None),
+            Course(code="CCE230", name="Operating Systems", credits=3, department_id=cce.id, semester_offered="Fall", description="Process management, memory management, file systems, concurrency.", instructor_id=professors[6].id if len(professors) > 6 else None),
+            Course(code="CCE240", name="Database Systems", credits=3, department_id=cce.id, semester_offered="Spring", description="Relational databases, SQL, normalization, transaction management.", instructor_id=professors[5].id if len(professors) > 5 else None),
+            Course(code="CCE250", name="Computer Networks", credits=3, department_id=cce.id, semester_offered="Fall", description="OSI model, TCP/IP, routing, network security fundamentals.", instructor_id=professors[7].id if len(professors) > 7 else None),
+            Course(code="CCE260", name="Software Engineering", credits=3, department_id=cce.id, semester_offered="Spring", description="Software development lifecycle, agile methodologies, UML, testing.", instructor_id=professors[6].id if len(professors) > 6 else None),
+            Course(code="CCE270", name="Artificial Intelligence", credits=3, department_id=cce.id, semester_offered="Spring", description="Search algorithms, knowledge representation, machine learning basics.", instructor_id=professors[0].id if professors else None),
+            Course(code="CCE280", name="Web Development", credits=3, department_id=cce.id, semester_offered="Fall", description="HTML, CSS, JavaScript, backend frameworks, RESTful APIs.", instructor_id=professors[5].id if len(professors) > 5 else None),
+            Course(code="CCE290", name="Embedded Systems", credits=3, department_id=cce.id, semester_offered="Spring", description="Microcontrollers, real-time systems, IoT fundamentals.", instructor_id=professors[0].id if professors else None),
+            Course(code="CCE300", name="Machine Learning", credits=3, department_id=cce.id, semester_offered="Fall", description="Supervised and unsupervised learning, neural networks, deep learning.", instructor_id=professors[1].id if len(professors) > 1 else None),
+            Course(code="CCE310", name="Cybersecurity", credits=3, department_id=cce.id, semester_offered="Spring", description="Network security, cryptography, ethical hacking, security policies.", instructor_id=professors[7].id if len(professors) > 7 else None),
+            Course(code="CCE400", name="Final Year Project I", credits=3, department_id=cce.id, semester_offered="Fall", description="First part of the capstone project. Proposal and design phase.", instructor_id=professors[0].id if professors else None),
+            Course(code="CCE410", name="Final Year Project II", credits=3, department_id=cce.id, semester_offered="Spring", description="Second part of the capstone project. Implementation and presentation.", instructor_id=professors[0].id if professors else None),
             # CS Courses
-            Course(code="CS101", name="Introduction to Programming", credits=3, department_id=cs.id, semester_offered="Both", description="Fundamentals of programming using Python."),
-            Course(code="CS201", name="Object-Oriented Programming", credits=3, department_id=cs.id, semester_offered="Spring", description="OOP concepts using Java: classes, inheritance, polymorphism."),
-            Course(code="CS301", name="Algorithms", credits=3, department_id=cs.id, semester_offered="Fall", description="Algorithm design, complexity analysis, dynamic programming, greedy algorithms."),
+            Course(code="CS101", name="Introduction to Programming", credits=3, department_id=cs.id, semester_offered="Fall", description="Fundamentals of programming using Python.", instructor_id=professors[1].id if len(professors) > 1 else None),
+            Course(code="CS201", name="Object-Oriented Programming", credits=3, department_id=cs.id, semester_offered="Spring", description="OOP concepts using Java: classes, inheritance, polymorphism.", instructor_id=professors[1].id if len(professors) > 1 else None),
+            Course(code="CS301", name="Algorithms", credits=3, department_id=cs.id, semester_offered="Fall", description="Algorithm design, complexity analysis, dynamic programming, greedy algorithms.", instructor_id=professors[1].id if len(professors) > 1 else None),
             # General
-            Course(code="MATH201", name="Calculus I", credits=3, department_id=cce.id, semester_offered="Both", description="Limits, derivatives, integrals, fundamental theorem of calculus."),
-            Course(code="MATH202", name="Calculus II", credits=3, department_id=cce.id, semester_offered="Both", description="Sequences, series, multivariable calculus."),
-            Course(code="PHYS201", name="Physics I", credits=3, department_id=cce.id, semester_offered="Both", description="Mechanics, waves, thermodynamics."),
+            Course(code="MATH201", name="Calculus I", credits=3, department_id=cce.id, semester_offered="Fall", description="Limits, derivatives, integrals, fundamental theorem of calculus.", instructor_id=None),
+            Course(code="MATH202", name="Calculus II", credits=3, department_id=cce.id, semester_offered="Spring", description="Sequences, series, multivariable calculus.", instructor_id=None),
+            Course(code="PHYS201", name="Physics I", credits=3, department_id=cce.id, semester_offered="Fall", description="Mechanics, waves, thermodynamics.", instructor_id=None),
         ]
         db.add_all(courses_data)
         await db.flush()
@@ -139,6 +314,11 @@ async def seed():
         db.add(cce_plan)
         await db.flush()
 
+        # Update students' degree plan
+        for student in students:
+            student.degree_plan_id = cce_plan.id
+        await db.flush()
+
         for i, course in enumerate(courses_data[:14]):
             db.add(
                 DegreePlanCourse(
@@ -150,60 +330,16 @@ async def seed():
             )
         await db.flush()
 
-        print("Seeding users and students...")
-        admin_user = User(
-            email="admin@university.edu",
-            hashed_password=hash_password("admin123"),
-            role="admin",
-        )
-        db.add(admin_user)
-
-        student_users = []
-        for i, (fname, lname) in enumerate(
-            [
-                ("Mostafa", "Hussein"),
-                ("Ahmad", "Raad"),
-                ("Sara", "El-Amin"),
-                ("Omar", "Nasser"),
-                ("Lina", "Farhat"),
-            ]
-        ):
-            user = User(
-                email=f"{fname.lower()}.{lname.lower()}@students.university.edu",
-                hashed_password=hash_password("student123"),
-                role="student",
-                rfid_tag=f"RFID{1001 + i}",
-            )
-            db.add(user)
-            student_users.append((user, fname, lname))
-
-        await db.flush()
-
-        students = []
-        for i, (user, fname, lname) in enumerate(student_users):
-            student = Student(
-                user_id=user.id,
-                student_number=f"202100{i + 1}",
-                first_name=fname,
-                last_name=lname,
-                department_id=cce.id,
-                degree_plan_id=cce_plan.id,
-                enrollment_year=2021,
-            )
-            db.add(student)
-            students.append(student)
-        await db.flush()
-
         print("Seeding enrollments...")
         semesters_grades = [
-            ("Fall 2021", ["A", "B+", "A-", "B"]),
-            ("Spring 2022", ["B+", "A", "B", "A-"]),
-            ("Fall 2022", ["A-", "B", "B+", "A"]),
-            ("Spring 2023", ["B", "A-", "A", "B+"]),
+            ("Fall", [Grade.A, Grade.B_PLUS, Grade.A_MINUS, Grade.B]),
+            ("Spring", [Grade.B_PLUS, Grade.A, Grade.B, Grade.A_MINUS]),
+            ("Fall", [Grade.A_MINUS, Grade.B, Grade.B_PLUS, Grade.A]),
+            ("Spring", [Grade.B, Grade.A_MINUS, Grade.A, Grade.B_PLUS]),
         ]
 
         for student in students[:2]:
-            for sem_idx, (semester, grades) in enumerate(semesters_grades):
+            for sem_idx, (sem_name, grades) in enumerate(semesters_grades):
                 start = sem_idx * 3
                 end = min(start + 3, len(courses_data[:14]))
                 for course_idx in range(start, end):
@@ -212,9 +348,9 @@ async def seed():
                         StudentEnrollment(
                             student_id=student.id,
                             course_id=courses_data[course_idx].id,
-                            semester=semester,
-                            grade=grade,
-                            status="completed",
+                            semester=sem_name,
+                            grade=grade.value,
+                            status=EnrollmentStatus.COMPLETED.value,
                         )
                     )
 
@@ -223,14 +359,14 @@ async def seed():
                 StudentEnrollment(
                     student_id=student.id,
                     course_id=course_map["CCE400"].id,
-                    semester="Spring 2026",
-                    status="enrolled",
+                    semester=SemesterType.SPRING.value,
+                    status=EnrollmentStatus.ENROLLED.value,
                 )
             )
         await db.flush()
 
         print("Seeding schedules...")
-        current_semester = "Spring 2026"
+        current_semester = SemesterType.SPRING.value
         schedule_data = [
             (course_map["CCE240"].id, "Dr. Nadia Safi", "Monday", time(9, 0), time(10, 30), "201", "Engineering Building"),
             (course_map["CCE240"].id, "Dr. Nadia Safi", "Wednesday", time(9, 0), time(10, 30), "201", "Engineering Building"),
@@ -257,12 +393,12 @@ async def seed():
 
         print("Seeding exams...")
         exam_data = [
-            (course_map["CCE240"].id, "midterm", date(2026, 4, 10), time(9, 0), time(11, 0), "Hall A"),
-            (course_map["CCE260"].id, "midterm", date(2026, 4, 12), time(11, 0), time(13, 0), "Hall B"),
-            (course_map["CCE270"].id, "midterm", date(2026, 4, 14), time(14, 0), time(16, 0), "Hall A"),
-            (course_map["CCE240"].id, "final", date(2026, 6, 15), time(9, 0), time(12, 0), "Hall A"),
-            (course_map["CCE260"].id, "final", date(2026, 6, 17), time(9, 0), time(12, 0), "Hall B"),
-            (course_map["CCE270"].id, "final", date(2026, 6, 19), time(9, 0), time(12, 0), "Hall A"),
+            (course_map["CCE240"].id, ExamType.MIDTERM.value, date(2026, 4, 10), time(9, 0), time(11, 0), "Hall A"),
+            (course_map["CCE260"].id, ExamType.MIDTERM.value, date(2026, 4, 12), time(11, 0), time(13, 0), "Hall B"),
+            (course_map["CCE270"].id, ExamType.MIDTERM.value, date(2026, 4, 14), time(14, 0), time(16, 0), "Hall A"),
+            (course_map["CCE240"].id, ExamType.FINAL.value, date(2026, 6, 15), time(9, 0), time(12, 0), "Hall A"),
+            (course_map["CCE260"].id, ExamType.FINAL.value, date(2026, 6, 17), time(9, 0), time(12, 0), "Hall B"),
+            (course_map["CCE270"].id, ExamType.FINAL.value, date(2026, 6, 19), time(9, 0), time(12, 0), "Hall A"),
         ]
         for cid, etype, edate, start, end, loc in exam_data:
             db.add(
@@ -296,7 +432,7 @@ async def seed():
             db.add(
                 FinancialRecord(
                     student_id=student.id,
-                    semester="Spring 2026",
+                    semester="Spring",
                     total_amount=4250.00,
                     paid_amount=4250.00,
                     status="paid",
@@ -320,27 +456,25 @@ async def seed():
 
         print("Seeding announcements...")
         announcements = [
-            Announcement(title="Spring 2026 Registration Open", content="Registration for Spring 2026 semester is now open. Please register before March 30, 2026.", priority="high"),
-            Announcement(title="Midterm Exam Schedule Published", content="The midterm examination schedule for Spring 2026 has been published. Check the exams section for details.", priority="high"),
-            Announcement(title="Library Extended Hours", content="The main library will have extended hours (8AM-10PM) during midterm and final exam periods.", priority="medium"),
-            Announcement(title="Career Fair - April 2026", content="Annual career fair will be held on April 25, 2026 at the Student Center. All students are welcome.", priority="medium"),
-            Announcement(title="Parking Lot Maintenance", content="Parking lot B will be closed for maintenance from April 1-3, 2026. Please use lot C.", priority="low"),
+            Announcement(title="Spring Registration Open", content="Registration for Spring semester is now open. Please register before March 30.", priority="high"),
+            Announcement(title="Midterm Exam Schedule Published", content="The midterm examination schedule for Spring has been published. Check the exams section for details.", priority="high"),
+            Announcement(title="Library Extended Hours", content="The main library will have extended hours (8AM-10PM) during midterm and final exam periods.", priority="normal"),
+            Announcement(title="Career Fair - April", content="Annual career fair will be held on April 25 at the Student Center. All students are welcome.", priority="normal"),
+            Announcement(title="Parking Lot Maintenance", content="Parking lot B will be closed for maintenance from April 1-3. Please use lot C.", priority="low"),
         ]
         db.add_all(announcements)
         await db.flush()
 
         print("Seeding FAQs...")
         faqs = [
-            FAQ(question="How do I request a transcript?", answer="Visit the Registrar Office (Admin Building, Room 102) or submit a request through the student portal. Processing takes 3-5 business days. Fee: $10 per copy.", category="Administrative"),
+            FAQ(question="How do I request a transcript?", answer="Visit the Registrar Office (Admin Building, Room 102) or submit a request through the student portal. Processing takes 3-5 business days.", category="Administrative"),
             FAQ(question="What is the grading scale?", answer="A+/A: 4.0, A-: 3.7, B+: 3.3, B: 3.0, B-: 2.7, C+: 2.3, C: 2.0, C-: 1.7, D+: 1.3, D: 1.0, D-: 0.7, F: 0.0", category="Academic"),
-            FAQ(question="How do I add or drop a course?", answer="You can add/drop courses through the student portal during the add/drop period (first 2 weeks of the semester). After that, you need approval from your academic advisor.", category="Registration"),
-            FAQ(question="What is the minimum GPA to avoid academic probation?", answer="Students must maintain a cumulative GPA of 2.0 or above. Falling below 2.0 for two consecutive semesters may result in academic dismissal.", category="Academic"),
-            FAQ(question="How do I connect to campus Wi-Fi?", answer="Connect to 'University-WiFi' network. Use your student email and password to authenticate. For issues, contact IT support at it@university.edu.", category="IT"),
-            FAQ(question="What are the library hours?", answer="Regular hours: Mon-Fri 8AM-8PM, Sat 9AM-5PM, Sun Closed. Extended hours during exam periods: Mon-Sat 8AM-10PM.", category="Facilities"),
-            FAQ(question="How do I apply for a scholarship?", answer="Scholarship applications open each semester. Visit Student Affairs (Admin Building, Room 105) or check the scholarship portal. Requirements vary by scholarship type.", category="Financial"),
-            FAQ(question="What is the maximum course load per semester?", answer="Full-time students can register for 12-18 credits per semester. Overload (up to 21 credits) requires a GPA of 3.5+ and department approval.", category="Academic"),
-            FAQ(question="How do I get a replacement student ID?", answer="Visit the Registrar Office with a valid government ID and a passport photo. Fee: $15. Processing time: 1 business day.", category="Administrative"),
-            FAQ(question="Where can I find the academic calendar?", answer="The academic calendar is published on the university website and updated each semester. Key dates include registration, add/drop, midterms, finals, and holidays.", category="Academic"),
+            FAQ(question="How do I add or drop a course?", answer="You can add/drop courses through the student portal during the add/drop period (first 2 weeks of the semester).", category="Registration"),
+            FAQ(question="What is the minimum GPA to avoid academic probation?", answer="Students must maintain a cumulative GPA of 2.0 or above.", category="Academic"),
+            FAQ(question="How do I connect to campus Wi-Fi?", answer="Connect to 'University-WiFi' network. Use your student email and password.", category="IT"),
+            FAQ(question="What are the library hours?", answer="Regular hours: Mon-Fri 8AM-8PM, Sat 9AM-5PM.", category="Facilities"),
+            FAQ(question="How do I apply for a scholarship?", answer="Scholarship applications open each semester. Visit Student Affairs for details.", category="Financial"),
+            FAQ(question="What is the maximum course load per semester?", answer="Full-time students can register for 12-18 credits per semester.", category="Academic"),
         ]
         db.add_all(faqs)
 

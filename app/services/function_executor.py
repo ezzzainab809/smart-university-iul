@@ -6,18 +6,39 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.course import Course
 from app.models.department import Department
+from app.models.department_head import DepartmentHead
+from app.models.dean import Dean
+from app.models.enums import Grade, SemesterType
+from app.models.professor import Professor
 from app.models.student import Student
-from app.services import rag_service, student_service, university_service
+from app.services import (
+    dean_service,
+    department_head_service,
+    professor_service,
+    rag_service,
+    student_service,
+    university_service,
+)
 
 logger = logging.getLogger(__name__)
 
 
 class FunctionExecutor:
-    """Maps agent function calls to business logic. Receives the Student PK directly."""
+    """Maps agent function calls to business logic."""
 
-    def __init__(self, db: AsyncSession, student_id: int | None):
+    def __init__(
+        self,
+        db: AsyncSession,
+        student_id: int | None = None,
+        professor_id: int | None = None,
+        dept_head_id: int | None = None,
+        dean_id: int | None = None,
+    ):
         self.db = db
-        self.student_id = student_id  # This is Student table PK, not user_id
+        self.student_id = student_id
+        self.professor_id = professor_id
+        self.dept_head_id = dept_head_id
+        self.dean_id = dean_id
 
     async def execute(self, function_name: str, arguments: dict) -> str:
         handler = self._FUNCTION_MAP.get(function_name)
@@ -135,6 +156,23 @@ class FunctionExecutor:
             self.db, sid, args["course_code"], args["semester"]
         )
         return result
+
+    async def _get_upcoming_exams(self, args: dict) -> dict:
+        sid = self._require_student()
+        exams = await student_service.get_upcoming_exams(self.db, sid)
+        data = [
+            {
+                "course_code": e.course.code if e.course else None,
+                "course_name": e.course.name if e.course else None,
+                "exam_type": e.exam_type,
+                "date": str(e.exam_date),
+                "start_time": str(e.start_time),
+                "end_time": str(e.end_time),
+                "location": e.location,
+            }
+            for e in exams
+        ]
+        return {"success": True, "data": data}
 
     # --- University Functions ---
 
@@ -319,7 +357,146 @@ class FunctionExecutor:
             ],
         }
 
+    # --- Professor Functions ---
+
+    def _require_professor(self) -> int:
+        if self.professor_id is None:
+            raise PermissionError("This function requires professor authentication. Please log in first.")
+        return self.professor_id
+
+    async def _get_professor_profile(self, args: dict) -> dict:
+        pid = self._require_professor()
+        prof = await professor_service.get_professor_profile(self.db, pid)
+        return {
+            "success": True,
+            "data": {
+                "employee_id": prof.employee_id,
+                "first_name": prof.first_name,
+                "last_name": prof.last_name,
+                "title": prof.title,
+                "specialization": prof.specialization,
+                "department": prof.department.name if prof.department else None,
+            },
+        }
+
+    async def _get_professor_courses(self, args: dict) -> dict:
+        pid = self._require_professor()
+        semester = SemesterType(args["semester"]) if args.get("semester") else None
+        courses = await professor_service.get_professor_courses(self.db, pid, semester)
+        data = [
+            {
+                "code": c.code,
+                "name": c.name,
+                "credits": c.credits,
+                "semester_offered": c.semester_offered,
+            }
+            for c in courses
+        ]
+        return {"success": True, "data": data}
+
+    async def _get_course_students(self, args: dict) -> dict:
+        pid = self._require_professor()
+        semester = SemesterType(args["semester"])
+        students = await professor_service.get_course_students(self.db, args["course_id"], semester)
+        return {"success": True, "data": students}
+
+    async def _update_student_grade(self, args: dict) -> dict:
+        pid = self._require_professor()
+        grade = Grade(args["grade"])
+        enrollment = await professor_service.update_student_grade(self.db, args["enrollment_id"], grade)
+        return {
+            "success": True,
+            "data": {"enrollment_id": enrollment.id, "grade": enrollment.grade},
+        }
+
+    async def _get_student_academic_info(self, args: dict) -> dict:
+        pid = self._require_professor()
+        info = await professor_service.get_student_academic_info(self.db, args["student_id"])
+        return {"success": True, "data": info}
+
+    # --- Department Head Functions ---
+
+    def _require_dept_head(self) -> int:
+        if self.dept_head_id is None:
+            raise PermissionError("This function requires department head authentication. Please log in first.")
+        return self.dept_head_id
+
+    async def _get_department_statistics(self, args: dict) -> dict:
+        dhid = self._require_dept_head()
+        dept_head = await department_head_service.get_department_head_by_user_id(self.db, dhid)
+        stats = await department_head_service.get_department_statistics(self.db, dept_head.department_id)
+        return {"success": True, "data": stats}
+
+    async def _get_department_professors(self, args: dict) -> dict:
+        dhid = self._require_dept_head()
+        dept_head = await department_head_service.get_department_head_by_user_id(self.db, dhid)
+        profs = await department_head_service.get_department_professors(self.db, dept_head.department_id)
+        return {"success": True, "data": profs}
+
+    async def _get_department_courses(self, args: dict) -> dict:
+        dhid = self._require_dept_head()
+        dept_head = await department_head_service.get_department_head_by_user_id(self.db, dhid)
+        courses = await department_head_service.get_department_courses(self.db, dept_head.department_id)
+        return {"success": True, "data": courses}
+
+    async def _create_department_announcement(self, args: dict) -> dict:
+        dhid = self._require_dept_head()
+        dept_head = await department_head_service.get_department_head_by_user_id(self.db, dhid)
+        announcement = await department_head_service.create_department_announcement(
+            self.db,
+            dept_head.department_id,
+            args["title"],
+            args["content"],
+            args.get("priority", "normal"),
+        )
+        return {"success": True, "data": announcement}
+
+    # --- Dean Functions ---
+
+    def _require_dean(self) -> int:
+        if self.dean_id is None:
+            raise PermissionError("This function requires dean authentication. Please log in first.")
+        return self.dean_id
+
+    async def _get_faculty_statistics(self, args: dict) -> dict:
+        did = self._require_dean()
+        dean = await dean_service.get_dean_by_user_id(self.db, did)
+        stats = await dean_service.get_faculty_statistics(self.db, dean.faculty_id)
+        return {"success": True, "data": stats}
+
+    async def _get_faculty_departments(self, args: dict) -> dict:
+        did = self._require_dean()
+        dean = await dean_service.get_dean_by_user_id(self.db, did)
+        depts = await dean_service.get_faculty_departments(self.db, dean.faculty_id)
+        return {"success": True, "data": depts}
+
+    async def _get_faculty_department_heads(self, args: dict) -> dict:
+        did = self._require_dean()
+        dean = await dean_service.get_dean_by_user_id(self.db, did)
+        heads = await dean_service.get_faculty_department_heads(self.db, dean.faculty_id)
+        return {"success": True, "data": heads}
+
+    async def _assign_department_head(self, args: dict) -> dict:
+        did = self._require_dean()
+        result = await dean_service.assign_department_head(
+            self.db, args["department_id"], args["dept_head_id"]
+        )
+        return {"success": True, "data": result}
+
+    async def _create_faculty_announcement(self, args: dict) -> dict:
+        did = self._require_dean()
+        dean = await dean_service.get_dean_by_user_id(self.db, did)
+        announcement = await dean_service.create_faculty_announcement(
+            self.db,
+            dean.faculty_id,
+            args["title"],
+            args["content"],
+            args.get("priority", "normal"),
+        )
+        return {"success": True, "data": announcement}
+
     _FUNCTION_MAP = {
+        # Student functions
         "get_student_profile": _get_student_profile,
         "get_student_gpa": _get_student_gpa,
         "get_degree_progress": _get_degree_progress,
@@ -329,6 +506,8 @@ class FunctionExecutor:
         "check_prerequisites": _check_prerequisites,
         "register_for_course": _register_for_course,
         "drop_course": _drop_course,
+        "get_upcoming_exams": _get_upcoming_exams,
+        # University functions
         "search_courses": _search_courses,
         "get_course_details": _get_course_details,
         "get_department_info": _get_department_info,
@@ -336,5 +515,23 @@ class FunctionExecutor:
         "get_announcements": _get_announcements,
         "get_exam_schedule": _get_exam_schedule,
         "search_faq": _search_faq,
+        # RAG function
         "search_knowledge_base": _search_knowledge_base,
+        # Professor functions
+        "get_professor_profile": _get_professor_profile,
+        "get_professor_courses": _get_professor_courses,
+        "get_course_students": _get_course_students,
+        "update_student_grade": _update_student_grade,
+        "get_student_academic_info": _get_student_academic_info,
+        # Department Head functions
+        "get_department_statistics": _get_department_statistics,
+        "get_department_professors": _get_department_professors,
+        "get_department_courses": _get_department_courses,
+        "create_department_announcement": _create_department_announcement,
+        # Dean functions
+        "get_faculty_statistics": _get_faculty_statistics,
+        "get_faculty_departments": _get_faculty_departments,
+        "get_faculty_department_heads": _get_faculty_department_heads,
+        "assign_department_head": _assign_department_head,
+        "create_faculty_announcement": _create_faculty_announcement,
     }

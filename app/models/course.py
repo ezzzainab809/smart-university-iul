@@ -4,6 +4,7 @@ from sqlalchemy import ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
+from app.models.enums import SemesterTypeEnum
 
 
 class Course(Base):
@@ -17,12 +18,19 @@ class Course(Base):
     department_id: Mapped[int] = mapped_column(
         ForeignKey("departments.id", ondelete="CASCADE")
     )
+    instructor_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("professors.id", ondelete="SET NULL"), nullable=True
+    )
     semester_offered: Mapped[Optional[str]] = mapped_column(
-        String(50), nullable=True
-    )  # Fall, Spring, Both
+        SemesterTypeEnum, nullable=True
+    )  # Fall, Spring, Summer, Winter
     is_active: Mapped[bool] = mapped_column(default=True)
 
+    # Relationships
     department = relationship("Department", back_populates="courses", lazy="joined")
+    instructor = relationship(
+        "Professor", back_populates="courses_teaching", lazy="joined"
+    )
     prerequisites = relationship(
         "Prerequisite",
         foreign_keys="Prerequisite.course_id",

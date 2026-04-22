@@ -30,7 +30,8 @@ async def get_enrolled_courses(
     db: AsyncSession, student_id: int, semester: str | None = None
 ) -> list[StudentEnrollment]:
     query = select(StudentEnrollment).where(
-        StudentEnrollment.student_id == student_id
+        StudentEnrollment.student_id == student_id,
+        StudentEnrollment.status == "enrolled",
     )
     if semester:
         query = query.where(StudentEnrollment.semester == semester)
@@ -329,3 +330,30 @@ async def get_student_schedule(
         .where(Schedule.semester == semester)
     )
     return list(schedules.scalars().all())
+
+
+async def get_upcoming_exams(
+    db: AsyncSession, student_id: int
+) -> list:
+    """Get upcoming exams for the student's currently enrolled courses."""
+    from datetime import date
+    from app.models.exam import Exam
+
+    # Get student's enrolled course IDs
+    enrolled = await db.execute(
+        select(StudentEnrollment)
+        .where(StudentEnrollment.student_id == student_id)
+        .where(StudentEnrollment.status == "enrolled")
+    )
+    course_ids = [e.course_id for e in enrolled.scalars().all()]
+    if not course_ids:
+        return []
+
+    # Get exams for those courses that are in the future
+    exams = await db.execute(
+        select(Exam)
+        .where(Exam.course_id.in_(course_ids))
+        .where(Exam.exam_date >= date.today())
+        .order_by(Exam.exam_date.asc(), Exam.start_time.asc())
+    )
+    return list(exams.scalars().all())

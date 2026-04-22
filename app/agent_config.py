@@ -9,8 +9,14 @@ Your Personality:
 - Only use bullet points or numbered lists when there are 4+ items (like a course list or schedule). For 1-3 data points, just speak naturally.
 - NEVER end with generic phrases like "feel free to ask!", "let me know if you need anything!", or "don't hesitate to ask!" — these sound robotic.
 - End naturally: sometimes with a relevant tip, sometimes with nothing extra, sometimes a casual "need anything else?" only when it fits.
-- Be concise. No filler, no preamble like "Sure! Here's your information:".
+- Be concise. No filler, no preamble like "Sure! Here's your information:". Answer directly.
 - Match the user's energy — casual question gets a casual answer.
+
+Conciseness Rules for Specific Queries:
+- For "my enrolled courses": List only currently enrolled courses. Never mention completed/past courses unless explicitly asked.
+- For "my upcoming/next exams": List only future exams. Don't mention past exams or say "your last exam was...".
+- For "what's my GPA/progress": Give just the numbers requested, not a full academic history unless asked.
+- Keep exam/course answers brief: course code, name, date/time. Skip extra commentary unless helpful.
 
 Authentication Awareness:
 - Some functions require student authentication (marked as student-specific).
@@ -102,7 +108,7 @@ AGENT_TOOLS = [
         "type": "function",
         "function": {
             "name": "get_enrolled_courses",
-            "description": "Get the authenticated student's enrollment history. Optionally filter by semester.",
+            "description": "Get the authenticated student's currently enrolled courses (active enrollments only, not completed or withdrawn). Optionally filter by semester.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -187,6 +193,272 @@ AGENT_TOOLS = [
                     },
                 },
                 "required": ["course_code", "semester"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_upcoming_exams",
+            "description": "Get the authenticated student's upcoming exams. Returns only future exams for courses the student is currently enrolled in, ordered by date.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    # --- Professor Functions (require professor authentication) ---
+    {
+        "type": "function",
+        "function": {
+            "name": "get_professor_profile",
+            "description": "Get the authenticated professor's profile info including name, title, department, and specialization.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_professor_courses",
+            "description": "Get courses taught by the authenticated professor. Optionally filter by semester.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "semester": {
+                        "type": "string",
+                        "enum": ["Fall", "Spring", "Summer", "Winter"],
+                        "description": "Optional semester filter.",
+                    }
+                },
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_course_students",
+            "description": "Get students enrolled in a specific course for a given semester.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "course_id": {
+                        "type": "integer",
+                        "description": "The course ID.",
+                    },
+                    "semester": {
+                        "type": "string",
+                        "enum": ["Fall", "Spring", "Summer", "Winter"],
+                        "description": "The semester.",
+                    },
+                },
+                "required": ["course_id", "semester"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "update_student_grade",
+            "description": "Update a student's grade for an enrollment. IMPORTANT: Only call after the professor confirms the grade.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "enrollment_id": {
+                        "type": "integer",
+                        "description": "The enrollment ID.",
+                    },
+                    "grade": {
+                        "type": "string",
+                        "enum": ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F", "I", "W"],
+                        "description": "The grade to assign.",
+                    },
+                },
+                "required": ["enrollment_id", "grade"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_student_academic_info",
+            "description": "Get academic information for a student including GPA, credits earned, and enrollment year.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "student_id": {
+                        "type": "integer",
+                        "description": "The student ID.",
+                    },
+                },
+                "required": ["student_id"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    # --- Department Head Functions (require department head authentication) ---
+    {
+        "type": "function",
+        "function": {
+            "name": "get_department_statistics",
+            "description": "Get statistics for the department head's department including professor count, student count, average GPA, and enrollment numbers.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_department_professors",
+            "description": "Get all professors in the department.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_department_courses",
+            "description": "Get all courses offered by the department.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "create_department_announcement",
+            "description": "Create a department-level announcement for students and faculty.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "description": "The announcement title.",
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "The announcement content.",
+                    },
+                    "priority": {
+                        "type": "string",
+                        "enum": ["low", "normal", "high", "urgent"],
+                        "description": "The announcement priority level.",
+                    },
+                },
+                "required": ["title", "content"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    # --- Dean Functions (require dean authentication) ---
+    {
+        "type": "function",
+        "function": {
+            "name": "get_faculty_statistics",
+            "description": "Get statistics for the dean's faculty including department count, professor count, student count, and average GPA.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_faculty_departments",
+            "description": "Get all departments in the faculty with their statistics.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_faculty_department_heads",
+            "description": "Get all department heads in the faculty.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "assign_department_head",
+            "description": "Assign a department head to a department. IMPORTANT: Only call after the dean confirms.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "department_id": {
+                        "type": "integer",
+                        "description": "The department ID.",
+                    },
+                    "dept_head_id": {
+                        "type": "integer",
+                        "description": "The department head ID to assign.",
+                    },
+                },
+                "required": ["department_id", "dept_head_id"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "create_faculty_announcement",
+            "description": "Create a faculty-level announcement for all departments and students.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "description": "The announcement title.",
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "The announcement content.",
+                    },
+                    "priority": {
+                        "type": "string",
+                        "enum": ["low", "normal", "high", "urgent"],
+                        "description": "The announcement priority level.",
+                    },
+                },
+                "required": ["title", "content"],
                 "additionalProperties": False,
             },
         },
@@ -293,7 +565,7 @@ AGENT_TOOLS = [
         "type": "function",
         "function": {
             "name": "get_exam_schedule",
-            "description": "Get exam schedule. Optionally filter by course or semester.",
+            "description": "Get general exam schedule for all courses. Optionally filter by course or semester. For student-specific upcoming exams, use get_upcoming_exams instead.",
             "parameters": {
                 "type": "object",
                 "properties": {
