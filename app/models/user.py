@@ -28,14 +28,14 @@ class User(Base):
 
     # Relationships
     student_profile = relationship(
-        "Student", back_populates="user", lazy="joined", uselist=False
+        "Student", back_populates="user", lazy="select", uselist=False
     )
     professor_profile = relationship(
-        "Professor", back_populates="user", lazy="joined", uselist=False
+        "Professor", back_populates="user", lazy="select", uselist=False
     )
     department_head_profile = relationship(
-        "DepartmentHead", back_populates="user", lazy="joined", uselist=False
+        "DepartmentHead", back_populates="user", lazy="select", uselist=False
     )
     dean_profile = relationship(
-        "Dean", back_populates="user", lazy="joined", uselist=False
+        "Dean", back_populates="user", lazy="select", uselist=False
     )
