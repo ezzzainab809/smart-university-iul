@@ -15,7 +15,7 @@ async def authenticate_user(
     db: AsyncSession, email: str, password: str
 ) -> User:
     result = await db.execute(select(User).where(User.email == email))
-    user = result.scalar_one_or_none()
+    user = result.unique().scalar_one_or_none()
     if not user or not verify_password(password, user.hashed_password):
         raise UnauthorizedError(detail="Incorrect email or password")
     if not user.is_active:
@@ -25,7 +25,7 @@ async def authenticate_user(
 
 async def authenticate_rfid(db: AsyncSession, rfid_tag: str) -> User:
     result = await db.execute(select(User).where(User.rfid_tag == rfid_tag))
-    user = result.scalar_one_or_none()
+    user = result.unique().scalar_one_or_none()
     if not user:
         raise NotFoundError(detail="No user found with this RFID tag")
     if not user.is_active:
@@ -35,12 +35,12 @@ async def authenticate_rfid(db: AsyncSession, rfid_tag: str) -> User:
 
 async def register_user(db: AsyncSession, data: RegisterRequest) -> User:
     existing = await db.execute(select(User).where(User.email == data.email))
-    if existing.scalar_one_or_none():
+    if existing.unique().scalar_one_or_none():
         raise BadRequestError(detail="Email already registered")
 
     if data.rfid_tag:
         existing_rfid = await db.execute(select(User).where(User.rfid_tag == data.rfid_tag))
-        if existing_rfid.scalar_one_or_none():
+        if existing_rfid.unique().scalar_one_or_none():
             raise BadRequestError(detail="RFID tag already in use")
 
     user = User(
