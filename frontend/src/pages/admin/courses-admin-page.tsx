@@ -21,7 +21,16 @@ import {
 import { Plus, Pencil, Trash2, Search } from 'lucide-react'
 import type { AdminCourse, CoursePayload } from '@/types'
 
-const emptyForm: CoursePayload = { code: '', name: '', description: '', credits: 3, department_id: 1, semester_offered: 'Fall' }
+const SEASONS = ['Fall', 'Spring', 'Summer', 'Winter'] as const
+
+const emptyForm: CoursePayload = {
+  code: '',
+  name: '',
+  description: '',
+  credits: 3,
+  department_id: 1,
+  offered_seasons: ['Fall'],
+}
 
 export default function CoursesAdminPage() {
   const { data: courses = [], isLoading } = useAdminCourses()
@@ -45,8 +54,25 @@ export default function CoursesAdminPage() {
   const openCreate = () => { setEditing(null); setForm(emptyForm); setDialogOpen(true) }
   const openEdit = (c: AdminCourse) => {
     setEditing(c)
-    setForm({ code: c.code, name: c.name, description: c.description ?? '', credits: c.credits, department_id: c.department_id, semester_offered: c.semester_offered ?? 'Fall' })
+    setForm({
+      code: c.code,
+      name: c.name,
+      description: c.description ?? '',
+      credits: c.credits,
+      department_id: c.department_id,
+      offered_seasons: c.offered_seasons ?? [],
+    })
     setDialogOpen(true)
+  }
+
+  const toggleSeason = (season: string) => {
+    const current = form.offered_seasons ?? []
+    setForm({
+      ...form,
+      offered_seasons: current.includes(season)
+        ? current.filter((s) => s !== season)
+        : [...current, season],
+    })
   }
 
   const handleSubmit = async () => {
@@ -104,7 +130,7 @@ export default function CoursesAdminPage() {
                     <TableCell>{c.name}</TableCell>
                     <TableCell>{c.credits}</TableCell>
                     <TableCell>{c.department_name}</TableCell>
-                    <TableCell>{c.semester_offered}</TableCell>
+                    <TableCell>{c.offered_seasons.join(', ') || '—'}</TableCell>
                     <TableCell>
                       <Badge variant={c.is_active ? 'default' : 'secondary'}>{c.is_active ? 'Active' : 'Inactive'}</Badge>
                     </TableCell>
@@ -158,16 +184,19 @@ export default function CoursesAdminPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="text-sm font-medium">Semester Offered</label>
-                  <select
-                    value={form.semester_offered ?? 'Fall'}
-                    onChange={(e) => setForm({ ...form, semester_offered: e.target.value })}
-                    className="w-full h-9 border border-input rounded-md px-3 text-sm bg-background"
-                  >
-                    <option>Fall</option>
-                    <option>Spring</option>
-                    <option>Both</option>
-                  </select>
+                  <label className="text-sm font-medium">Offered in</label>
+                  <div className="flex flex-wrap gap-3 mt-1.5">
+                    {SEASONS.map((season) => (
+                      <label key={season} className="flex items-center gap-1.5 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={(form.offered_seasons ?? []).includes(season)}
+                          onChange={() => toggleSeason(season)}
+                        />
+                        {season}
+                      </label>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>

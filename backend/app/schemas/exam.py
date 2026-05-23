@@ -2,8 +2,11 @@ from pydantic import BaseModel
 
 
 class ExamCreate(BaseModel):
-    course_id: int
-    semester: str
+    # section_id is preferred; course_id + semester are kept for back-compat
+    # during the Step 3b rollout.
+    section_id: int | None = None
+    course_id: int | None = None
+    semester: str | None = None
     exam_type: str
     exam_date: str
     start_time: str
@@ -25,6 +28,7 @@ class ExamRead(BaseModel):
     course_code: str | None = None
     course_name: str | None = None
     semester: str
+    section_id: int | None = None
     exam_type: str
     exam_date: str
     start_time: str

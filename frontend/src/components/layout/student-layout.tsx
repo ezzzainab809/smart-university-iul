@@ -14,7 +14,7 @@ import {
   ClipboardList, LogOut, Menu, Mail,
   Hash, Building2, X, ArrowRight, Bell,
   AlertTriangle, Info, AlertCircle, Clock, CheckCircle2, Circle,
-  GraduationCap,
+  GraduationCap, ListPlus, Wallet,
 } from 'lucide-react'
 
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000
@@ -71,9 +71,11 @@ const NAV = [
   { to: '/student/chat', icon: MessageSquare, label: 'AI Assistant' },
   { to: '/student/schedule', icon: Calendar, label: 'My Schedule' },
   { to: '/student/courses', icon: BookOpen, label: 'My Courses' },
+  { to: '/student/registration', icon: ListPlus, label: 'Registration' },
   { to: '/student/progress', icon: TrendingUp, label: 'Degree Progress' },
   { to: '/student/transcript', icon: GraduationCap, label: 'Transcript' },
   { to: '/student/exams', icon: ClipboardList, label: 'Exam Schedule' },
+  { to: '/student/fees', icon: Wallet, label: 'Fees & Tuition' },
 ]
 
 function NotificationsPanel({ onClose, onSeenChange }: { onClose: () => void; onSeenChange: () => void }) {

@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import {
   LayoutGrid, BookOpen, Calendar, Bell, HelpCircle, Landmark,Sparkles,
   Upload, BarChart2, LogOut, Menu, Shield, Users, GraduationCap, Mail, IdCard, Clock, X,
+  CalendarRange, Layers,
 } from 'lucide-react'
 
 const NAV = [
@@ -20,6 +21,8 @@ const NAV = [
   { to: '/admin/professors', icon: GraduationCap, label: 'Professors' },
   { to: '/admin/deans', icon: Landmark, label: 'Deans' },
   { to: '/admin/courses', icon: BookOpen, label: 'Courses' },
+  { to: '/admin/semesters', icon: CalendarRange, label: 'Semesters' },
+  { to: '/admin/course-sections', icon: Layers, label: 'Course Sections' },
   { to: '/admin/schedules', icon: Calendar, label: 'Schedules' },
   { to: '/admin/announcements', icon: Bell, label: 'Announcements' },
   { to: '/admin/faqs', icon: HelpCircle, label: 'FAQs' },

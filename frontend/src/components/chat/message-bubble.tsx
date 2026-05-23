@@ -57,7 +57,7 @@ export function MessageBubble({ message, speechLang = 'en-US' }: { message: Chat
       <div className={cn('flex flex-col gap-1 min-w-0', isUser && 'items-end')}>
         <div
           className={cn(
-            'max-w-[min(75%,32rem)] rounded-2xl px-4 py-2.5 text-sm leading-relaxed break-words overflow-hidden',
+            'max-w-[min(75vw,32rem)] rounded-2xl px-4 py-2.5 text-sm leading-relaxed break-words overflow-hidden',
             isUser
               ? 'bg-primary text-primary-foreground rounded-br-md'
               : 'bg-muted text-foreground rounded-bl-md',

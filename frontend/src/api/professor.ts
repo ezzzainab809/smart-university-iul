@@ -21,7 +21,7 @@ export const getProfile = async (): Promise<ProfessorProfile> => {
 export const getCourses = async (semester?: SemesterType): Promise<ProfessorCourse[]> => {
   if (USE_MOCK) {
     await delay()
-    return semester ? mockProfessorCourses.filter((c) => c.semester_offered === semester) : mockProfessorCourses
+    return semester ? mockProfessorCourses.filter((c) => c.offered_seasons.includes(semester)) : mockProfessorCourses
   }
   const params = semester ? { semester } : {}
   const { data } = await client.get<ProfessorCourse[]>('/api/professors/me/courses', { params })

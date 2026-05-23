@@ -194,7 +194,7 @@ export default function ProfessorDashboard() {
             {courses.map((c) => (
               <Link
                 key={c.id}
-                to={`/professor/courses/${c.id}/students?semester=${encodeURIComponent(c.semester_offered)}`}
+                to={`/professor/courses/${c.id}/students?semester=${encodeURIComponent(c.offered_seasons[0] ?? '')}`}
                 className="rounded-sm p-5 block transition-colors hover:bg-slate-50"
                 style={{ backgroundColor: '#ffffff', border: `1px solid ${BORDER}` }}
               >
@@ -210,7 +210,7 @@ export default function ProfessorDashboard() {
                     className="text-[10px] tracking-[0.2em] uppercase font-semibold px-2 py-0.5 rounded-sm"
                     style={{ backgroundColor: 'rgba(219,208,190,0.3)', color: IUL_NAVY_DARK }}
                   >
-                    {c.semester_offered}
+                    {c.offered_seasons.join(' / ')}
                   </span>
                 </div>
               </Link>

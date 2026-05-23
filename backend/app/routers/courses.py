@@ -46,7 +46,7 @@ async def list_courses(
                 credits=c.credits,
                 department_id=c.department_id,
                 department_name=c.department.name if c.department else None,
-                semester_offered=c.semester_offered,
+                offered_seasons=[s.season for s in (c.offered_seasons or [])],
                 is_active=c.is_active,
                 prerequisites=prereqs,
             )
@@ -75,7 +75,7 @@ async def get_course(course_id: int, db: AsyncSession = Depends(get_db)):
         credits=c.credits,
         department_id=c.department_id,
         department_name=c.department.name if c.department else None,
-        semester_offered=c.semester_offered,
+        offered_seasons=[s.season for s in (c.offered_seasons or [])],
         is_active=c.is_active,
         prerequisites=prereqs,
     )
@@ -91,7 +91,7 @@ async def create_course(data: CourseCreate, db: AsyncSession = Depends(get_db)):
         description=course.description,
         credits=course.credits,
         department_id=course.department_id,
-        semester_offered=course.semester_offered,
+        offered_seasons=[s.season for s in (course.offered_seasons or [])],
         is_active=course.is_active,
     )
 
@@ -112,7 +112,7 @@ async def update_course(
         description=course.description,
         credits=course.credits,
         department_id=course.department_id,
-        semester_offered=course.semester_offered,
+        offered_seasons=[s.season for s in (course.offered_seasons or [])],
         is_active=course.is_active,
     )
 

@@ -20,9 +20,6 @@ class Course(Base):
     instructor_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("professors.id", ondelete="SET NULL"), nullable=True
     )
-    semester_offered: Mapped[Optional[str]] = mapped_column(
-        String(50), nullable=True
-    )  # e.g. "Spring 2026"
     is_active: Mapped[bool] = mapped_column(default=True)
 
     # Relationships
@@ -35,6 +32,12 @@ class Course(Base):
         foreign_keys="Prerequisite.course_id",
         back_populates="course",
         lazy="selectin",
+    )
+    offered_seasons = relationship(
+        "CourseOfferedSeason",
+        back_populates="course",
+        lazy="selectin",
+        cascade="all, delete-orphan",
     )
 
 

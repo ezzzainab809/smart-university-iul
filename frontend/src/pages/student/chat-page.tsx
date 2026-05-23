@@ -266,13 +266,27 @@ export default function ChatPage() {
       }
       setMessages((prev) => [...prev, aiMsg])
       if (voiceMode) speakText(data.response, langCfg.speechLang)
-    } catch {
+    } catch (err) {
+      // Surface the real backend error so it's debuggable. Falls back to a
+      // generic message if the response has no useful detail.
+      let detail = 'unknown error'
+      if (err && typeof err === 'object') {
+        // axios error shape
+        const anyErr = err as { response?: { data?: { detail?: unknown }, status?: number }, message?: string }
+        const d = anyErr.response?.data?.detail
+        if (typeof d === 'string') detail = d
+        else if (Array.isArray(d)) detail = d.map((x: unknown) => (x as { msg?: string })?.msg ?? JSON.stringify(x)).join('; ')
+        else if (anyErr.message) detail = anyErr.message
+        if (anyErr.response?.status) detail = `${anyErr.response.status}: ${detail}`
+      }
+      // Also log to the console so we can copy it
+      console.error('[chat] send failed:', err)
       setMessages((prev) => [
         ...prev,
         {
           id: Date.now() + 1,
           role: 'assistant' as const,
-          content: 'Sorry, I encountered an error. Please try again.',
+          content: `⚠️ Error: ${detail}`,
           created_at: new Date().toISOString(),
         },
       ])

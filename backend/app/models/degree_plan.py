@@ -16,6 +16,9 @@ class DegreePlan(Base):
     )
     total_credits_required: Mapped[int] = mapped_column()
     total_semesters: Mapped[Optional[int]] = mapped_column(nullable=True)
+    max_credits_per_semester: Mapped[int] = mapped_column(
+        default=21, server_default="21"
+    )
 
     department = relationship(
         "Department", back_populates="degree_plans", lazy="joined"

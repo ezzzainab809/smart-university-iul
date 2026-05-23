@@ -19,12 +19,16 @@ const CoursesPage = lazy(() => import('@/pages/student/courses-page'))
 const DegreeProgressPage = lazy(() => import('@/pages/student/degree-progress-page'))
 const ExamsPage = lazy(() => import('@/pages/student/exams-page'))
 const TranscriptPage = lazy(() => import('@/pages/student/transcript-page'))
+const FeesPage = lazy(() => import('@/pages/student/fees-page'))
+const RegistrationPage = lazy(() => import('@/pages/student/registration-page'))
 const AdminDashboard = lazy(() => import('@/pages/admin/admin-dashboard'))
 const CoursesAdminPage = lazy(() => import('@/pages/admin/courses-admin-page'))
 const StudentsAdminPage = lazy(() => import('@/pages/admin/students-admin-page'))
 const ProfessorsAdminPage = lazy(() => import('@/pages/admin/professors-admin-page'))
 const DeansAdminPage = lazy(() => import('@/pages/admin/deans-admin-page'))
 const SchedulesAdminPage = lazy(() => import('@/pages/admin/schedules-admin-page'))
+const SemestersAdminPage = lazy(() => import('@/pages/admin/semesters-admin-page'))
+const CourseSectionsAdminPage = lazy(() => import('@/pages/admin/course-sections-admin-page'))
 const AnnouncementsAdminPage = lazy(() => import('@/pages/admin/announcements-admin-page'))
 const FAQsAdminPage = lazy(() => import('@/pages/admin/faqs-admin-page'))
 const DocumentsAdminPage = lazy(() => import('@/pages/admin/documents-admin-page'))
@@ -72,6 +76,8 @@ export default function App() {
                   <Route path="progress" element={<DegreeProgressPage />} />
                   <Route path="transcript" element={<TranscriptPage />} />
                   <Route path="exams" element={<ExamsPage />} />
+                  <Route path="registration" element={<RegistrationPage />} />
+                  <Route path="fees" element={<FeesPage />} />
                 </Route>
 
                 {/* Professor */}
@@ -99,6 +105,8 @@ export default function App() {
                   <Route path="professors" element={<ProfessorsAdminPage />} />
                   <Route path="deans" element={<DeansAdminPage />} />
                   <Route path="schedules" element={<SchedulesAdminPage />} />
+                  <Route path="semesters" element={<SemestersAdminPage />} />
+                  <Route path="course-sections" element={<CourseSectionsAdminPage />} />
                   <Route path="announcements" element={<AnnouncementsAdminPage />} />
                   <Route path="faqs" element={<FAQsAdminPage />} />
                   <Route path="documents" element={<DocumentsAdminPage />} />

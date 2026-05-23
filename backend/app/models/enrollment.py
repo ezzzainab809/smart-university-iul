@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import Computed, ForeignKey, Numeric, String, func
+from sqlalchemy import Computed, ForeignKey, Numeric, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -16,18 +16,12 @@ class StudentEnrollment(Base):
     student_id: Mapped[int] = mapped_column(
         ForeignKey("students.id", ondelete="CASCADE")
     )
-    course_id: Mapped[int] = mapped_column(
-        ForeignKey("courses.id", ondelete="CASCADE")
+    section_id: Mapped[int] = mapped_column(
+        ForeignKey("course_sections.id", ondelete="RESTRICT"),
+        index=True,
     )
-    semester: Mapped[str] = mapped_column(
-        String(50)
-    )  # e.g. "Spring 2026"
-    grade: Mapped[Optional[str]] = mapped_column(
-        GradeEnum, nullable=True
-    )  # A+, A, A-, B+, etc.
-    status: Mapped[str] = mapped_column(
-        EnrollmentStatusEnum, default="enrolled"
-    )  # enrolled | completed | withdrawn | failed | in_progress
+    grade: Mapped[Optional[str]] = mapped_column(GradeEnum, nullable=True)
+    status: Mapped[str] = mapped_column(EnrollmentStatusEnum, default="enrolled")
     enrolled_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     partial_grade: Mapped[Optional[Decimal]] = mapped_column(Numeric(4, 2), nullable=True)
@@ -43,4 +37,23 @@ class StudentEnrollment(Base):
     )
 
     student = relationship("Student", back_populates="enrollments")
-    course = relationship("Course", lazy="joined")
+    section = relationship("CourseSection", lazy="joined")
+
+    # ── Backward-compat read-only proxies. The underlying columns were
+    # dropped in Step 3c; these properties let existing code keep doing
+    # enrollment.course_id / .course / .semester without rewrites. Query
+    # filters must use enrollment.section_id (or join through section) —
+    # Python properties don't translate to SQL.
+    @property
+    def course_id(self) -> int | None:
+        return self.section.course_id if self.section else None
+
+    @property
+    def course(self):
+        return self.section.course if self.section else None
+
+    @property
+    def semester(self) -> str | None:
+        if self.section and self.section.semester:
+            return self.section.semester.name
+        return None

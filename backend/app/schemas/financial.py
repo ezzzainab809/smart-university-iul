@@ -26,6 +26,7 @@ class FinancialRecordRead(BaseModel):
     id: int
     student_id: int
     semester: str
+    semester_id: int | None = None
     total_amount: float
     paid_amount: float
     due_date: date | None = None

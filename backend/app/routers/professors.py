@@ -59,7 +59,7 @@ async def get_professor_courses_endpoint(
                 "name": c.name,
                 "description": c.description,
                 "credits": c.credits,
-                "semester_offered": c.semester_offered,
+                "offered_seasons": [s.season for s in (c.offered_seasons or [])],
                 "is_active": c.is_active,
             }
             for c in courses

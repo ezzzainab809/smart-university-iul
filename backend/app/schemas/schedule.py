@@ -2,8 +2,12 @@ from pydantic import BaseModel
 
 
 class ScheduleCreate(BaseModel):
-    course_id: int
-    semester: str
+    # section_id is the new preferred field; course_id + semester are kept
+    # for backward compatibility during the Step 3b rollout. Provide either:
+    # if section_id is set, course_id + semester are ignored.
+    section_id: int | None = None
+    course_id: int | None = None
+    semester: str | None = None
     instructor_name: str | None = None
     day_of_week: str
     start_time: str
@@ -27,6 +31,7 @@ class ScheduleRead(BaseModel):
     course_code: str | None = None
     course_name: str | None = None
     semester: str
+    section_id: int | None = None
     instructor_name: str | None = None
     day_of_week: str
     start_time: str

@@ -22,8 +22,22 @@ from app.schemas.admin import (
     PromoteToDeanPayload,
 )
 from app.schemas.auth import UserResponse
+from app.schemas.registration import (
+    CheckConflictsRequest,
+    CourseSectionAdminRead,
+    CourseSectionCreate,
+    CourseSectionUpdate,
+    OpenSemesterResponse,
+    ScheduleEntryRead,
+    SectionConflictItem,
+    SectionWithSchedulesRead,
+    SectionWithSchedulesUpdate,
+    SemesterAdminRead,
+    SemesterCreate,
+    SemesterUpdate,
+)
 from app.schemas.student import StudentRead
-from app.services import admin_service
+from app.services import admin_service, registration_service
 
 
 def _to_dean_read(dean: Dean) -> AdminDeanRead:
@@ -306,3 +320,200 @@ async def admin_update_dean(
 @router.delete("/deans/{dean_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def admin_delete_dean(dean_id: int, db: AsyncSession = Depends(get_db)):
     await admin_service.delete_dean(db, dean_id)
+
+
+# ── Semesters (registration calendar) ────────────────────────────────────────
+
+
+def _to_semester_read(sem) -> SemesterAdminRead:
+    return SemesterAdminRead(
+        id=sem.id,
+        name=sem.name,
+        type=sem.type,
+        year=sem.year,
+        start_date=sem.start_date,
+        end_date=sem.end_date,
+        registration_opens_at=sem.registration_opens_at,
+        registration_closes_at=sem.registration_closes_at,
+        add_drop_closes_at=sem.add_drop_closes_at,
+        is_current=sem.is_current,
+    )
+
+
+@router.get("/semesters", response_model=list[SemesterAdminRead])
+async def admin_list_semesters(db: AsyncSession = Depends(get_db)):
+    semesters = await registration_service.list_semesters(db)
+    return [_to_semester_read(s) for s in semesters]
+
+
+@router.post("/semesters", response_model=SemesterAdminRead, status_code=status.HTTP_201_CREATED)
+async def admin_create_semester(
+    data: SemesterCreate, db: AsyncSession = Depends(get_db)
+):
+    sem = await registration_service.create_semester(db, data.model_dump())
+    return _to_semester_read(sem)
+
+
+@router.put("/semesters/{semester_id}", response_model=SemesterAdminRead)
+async def admin_update_semester(
+    semester_id: int,
+    data: SemesterUpdate,
+    db: AsyncSession = Depends(get_db),
+):
+    sem = await registration_service.update_semester(
+        db, semester_id, data.model_dump(exclude_unset=True)
+    )
+    return _to_semester_read(sem)
+
+
+@router.delete("/semesters/{semester_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def admin_delete_semester(
+    semester_id: int, db: AsyncSession = Depends(get_db)
+):
+    await registration_service.delete_semester(db, semester_id)
+
+
+@router.post("/semesters/{semester_id}/open", response_model=OpenSemesterResponse)
+async def admin_open_semester(
+    semester_id: int, db: AsyncSession = Depends(get_db)
+):
+    """Bulk-create sections for every course tagged with this semester's
+    season in `course_offered_seasons`. Idempotent — courses that already
+    have a section in this semester are skipped."""
+    summary = await registration_service.open_semester(db, semester_id)
+    return OpenSemesterResponse(**summary)
+
+
+# ── Course sections ──────────────────────────────────────────────────────────
+
+
+def _to_section_read(sec) -> CourseSectionAdminRead:
+    instructor_name = None
+    if sec.instructor:
+        first = getattr(sec.instructor, "first_name", "") or ""
+        last = getattr(sec.instructor, "last_name", "") or ""
+        instructor_name = f"{first} {last}".strip() or None
+    return CourseSectionAdminRead(
+        id=sec.id,
+        course_id=sec.course_id,
+        course_code=sec.course.code if sec.course else None,
+        course_name=sec.course.name if sec.course else None,
+        semester_id=sec.semester_id,
+        semester_name=sec.semester.name if sec.semester else None,
+        section_code=sec.section_code,
+        instructor_id=sec.instructor_id,
+        instructor_name=instructor_name,
+        capacity=sec.capacity,
+        enrolled_count=sec.enrolled_count,
+        seats_left=max(0, sec.capacity - sec.enrolled_count),
+    )
+
+
+@router.get("/course-sections", response_model=list[CourseSectionAdminRead])
+async def admin_list_course_sections(
+    semester_id: int | None = Query(None),
+    course_id: int | None = Query(None),
+    db: AsyncSession = Depends(get_db),
+):
+    sections = await registration_service.list_sections(db, semester_id, course_id)
+    return [_to_section_read(s) for s in sections]
+
+
+@router.post(
+    "/course-sections",
+    response_model=CourseSectionAdminRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_create_course_section(
+    data: CourseSectionCreate, db: AsyncSession = Depends(get_db)
+):
+    sec = await registration_service.create_section(db, data.model_dump())
+    # Refresh to pull joined relationships for the response.
+    await db.refresh(sec)
+    return _to_section_read(sec)
+
+
+@router.put(
+    "/course-sections/{section_id}", response_model=CourseSectionAdminRead
+)
+async def admin_update_course_section(
+    section_id: int,
+    data: CourseSectionUpdate,
+    db: AsyncSession = Depends(get_db),
+):
+    sec = await registration_service.update_section(
+        db, section_id, data.model_dump(exclude_unset=True)
+    )
+    return _to_section_read(sec)
+
+
+@router.delete(
+    "/course-sections/{section_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+async def admin_delete_course_section(
+    section_id: int, db: AsyncSession = Depends(get_db)
+):
+    await registration_service.delete_section(db, section_id)
+
+
+# ── Section setup wizard (Step 6b) ──────────────────────────────────────────
+
+
+def _schedule_to_read(sch) -> ScheduleEntryRead:
+    return ScheduleEntryRead(
+        id=sch.id,
+        day_of_week=sch.day_of_week,
+        start_time=str(sch.start_time),
+        end_time=str(sch.end_time),
+        room=sch.room,
+        building=sch.building,
+    )
+
+
+@router.get(
+    "/course-sections/{section_id}/with-schedules",
+    response_model=SectionWithSchedulesRead,
+)
+async def admin_get_section_with_schedules(
+    section_id: int, db: AsyncSession = Depends(get_db)
+):
+    sec, schedules = await registration_service.get_section_with_schedules(
+        db, section_id
+    )
+    return SectionWithSchedulesRead(
+        section=_to_section_read(sec),
+        schedules=[_schedule_to_read(s) for s in schedules],
+    )
+
+
+@router.put(
+    "/course-sections/{section_id}/with-schedules",
+    response_model=SectionWithSchedulesRead,
+)
+async def admin_update_section_with_schedules(
+    section_id: int,
+    data: SectionWithSchedulesUpdate,
+    db: AsyncSession = Depends(get_db),
+):
+    sec, schedules = await registration_service.update_section_with_schedules(
+        db, section_id, data.model_dump(exclude_unset=True)
+    )
+    return SectionWithSchedulesRead(
+        section=_to_section_read(sec),
+        schedules=[_schedule_to_read(s) for s in schedules],
+    )
+
+
+@router.post(
+    "/course-sections/{section_id}/check-conflicts",
+    response_model=list[SectionConflictItem],
+)
+async def admin_check_section_conflicts(
+    section_id: int,
+    data: CheckConflictsRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    conflicts = await registration_service.check_section_conflicts(
+        db, section_id, [s.model_dump() for s in data.schedules]
+    )
+    return [SectionConflictItem(**c) for c in conflicts]

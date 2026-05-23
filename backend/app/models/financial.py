@@ -29,7 +29,10 @@ class FinancialRecord(Base):
     student_id: Mapped[int] = mapped_column(
         ForeignKey("students.id", ondelete="CASCADE")
     )
-    semester: Mapped[str] = mapped_column(String(50))
+    semester_id: Mapped[int] = mapped_column(
+        ForeignKey("semesters.id", ondelete="RESTRICT"),
+        index=True,
+    )
     total_amount: Mapped[float] = mapped_column(Numeric(10, 2))
     paid_amount: Mapped[float] = mapped_column(Numeric(10, 2), default=0)
     due_date: Mapped[Optional[date]] = mapped_column(nullable=True)
@@ -40,3 +43,9 @@ class FinancialRecord(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     student = relationship("Student", back_populates="financial_records")
+    semester_obj = relationship("Semester", lazy="joined")
+
+    # ── Backward-compat read-only proxy for the dropped `semester` string column.
+    @property
+    def semester(self) -> str | None:
+        return self.semester_obj.name if self.semester_obj else None

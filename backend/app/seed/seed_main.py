@@ -14,6 +14,8 @@ from app.models.announcement import Announcement
 from app.models.base import Base
 from app.models.campus_location import CampusLocation
 from app.models.course import Course, Prerequisite
+from app.models.course_offered_season import CourseOfferedSeason
+from app.models.course_section import CourseSection
 from app.models.degree_plan import DegreePlan, DegreePlanCourse
 from app.models.department import Department
 from app.models.department_head import DepartmentHead
@@ -33,6 +35,7 @@ from app.models.faq import FAQ
 from app.models.financial import FinancialRecord, TuitionFee
 from app.models.professor import Professor
 from app.models.schedule import Schedule
+from app.models.semester import Semester
 from app.models.student import Student
 from app.models.user import User
 
@@ -308,28 +311,28 @@ async def seed():
 
         courses_data = [
             # CCE Courses
-            Course(code="CCE200", name="Digital Logic Design", credits=3, department_id=cce.id, semester_offered="Fall", description="Introduction to digital circuits, Boolean algebra, and logic gates.", instructor_id=professors[0].id if professors else None),
-            Course(code="CCE210", name="Data Structures", credits=3, department_id=cce.id, semester_offered="Fall", description="Arrays, linked lists, trees, graphs, sorting and searching algorithms.", instructor_id=professors[5].id if len(professors) > 5 else None),
-            Course(code="CCE220", name="Computer Architecture", credits=3, department_id=cce.id, semester_offered="Spring", description="CPU design, memory hierarchy, instruction set architecture.", instructor_id=professors[0].id if professors else None),
-            Course(code="CCE230", name="Operating Systems", credits=3, department_id=cce.id, semester_offered="Fall", description="Process management, memory management, file systems, concurrency.", instructor_id=professors[6].id if len(professors) > 6 else None),
-            Course(code="CCE240", name="Database Systems", credits=3, department_id=cce.id, semester_offered="Spring", description="Relational databases, SQL, normalization, transaction management.", instructor_id=professors[5].id if len(professors) > 5 else None),
-            Course(code="CCE250", name="Computer Networks", credits=3, department_id=cce.id, semester_offered="Fall", description="OSI model, TCP/IP, routing, network security fundamentals.", instructor_id=professors[7].id if len(professors) > 7 else None),
-            Course(code="CCE260", name="Software Engineering", credits=3, department_id=cce.id, semester_offered="Spring", description="Software development lifecycle, agile methodologies, UML, testing.", instructor_id=professors[6].id if len(professors) > 6 else None),
-            Course(code="CCE270", name="Artificial Intelligence", credits=3, department_id=cce.id, semester_offered="Spring", description="Search algorithms, knowledge representation, machine learning basics.", instructor_id=professors[0].id if professors else None),
-            Course(code="CCE280", name="Web Development", credits=3, department_id=cce.id, semester_offered="Fall", description="HTML, CSS, JavaScript, backend frameworks, RESTful APIs.", instructor_id=professors[5].id if len(professors) > 5 else None),
-            Course(code="CCE290", name="Embedded Systems", credits=3, department_id=cce.id, semester_offered="Spring", description="Microcontrollers, real-time systems, IoT fundamentals.", instructor_id=professors[0].id if professors else None),
-            Course(code="CCE300", name="Machine Learning", credits=3, department_id=cce.id, semester_offered="Fall", description="Supervised and unsupervised learning, neural networks, deep learning.", instructor_id=professors[1].id if len(professors) > 1 else None),
-            Course(code="CCE310", name="Cybersecurity", credits=3, department_id=cce.id, semester_offered="Spring", description="Network security, cryptography, ethical hacking, security policies.", instructor_id=professors[7].id if len(professors) > 7 else None),
-            Course(code="CCE400", name="Final Year Project I", credits=3, department_id=cce.id, semester_offered="Fall", description="First part of the capstone project. Proposal and design phase.", instructor_id=professors[0].id if professors else None),
-            Course(code="CCE410", name="Final Year Project II", credits=3, department_id=cce.id, semester_offered="Spring", description="Second part of the capstone project. Implementation and presentation.", instructor_id=professors[0].id if professors else None),
+            Course(code="CCE200", name="Digital Logic Design", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Fall")], description="Introduction to digital circuits, Boolean algebra, and logic gates.", instructor_id=professors[0].id if professors else None),
+            Course(code="CCE210", name="Data Structures", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Fall")], description="Arrays, linked lists, trees, graphs, sorting and searching algorithms.", instructor_id=professors[5].id if len(professors) > 5 else None),
+            Course(code="CCE220", name="Computer Architecture", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Spring")], description="CPU design, memory hierarchy, instruction set architecture.", instructor_id=professors[0].id if professors else None),
+            Course(code="CCE230", name="Operating Systems", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Fall")], description="Process management, memory management, file systems, concurrency.", instructor_id=professors[6].id if len(professors) > 6 else None),
+            Course(code="CCE240", name="Database Systems", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Spring")], description="Relational databases, SQL, normalization, transaction management.", instructor_id=professors[5].id if len(professors) > 5 else None),
+            Course(code="CCE250", name="Computer Networks", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Fall")], description="OSI model, TCP/IP, routing, network security fundamentals.", instructor_id=professors[7].id if len(professors) > 7 else None),
+            Course(code="CCE260", name="Software Engineering", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Spring")], description="Software development lifecycle, agile methodologies, UML, testing.", instructor_id=professors[6].id if len(professors) > 6 else None),
+            Course(code="CCE270", name="Artificial Intelligence", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Spring")], description="Search algorithms, knowledge representation, machine learning basics.", instructor_id=professors[0].id if professors else None),
+            Course(code="CCE280", name="Web Development", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Fall")], description="HTML, CSS, JavaScript, backend frameworks, RESTful APIs.", instructor_id=professors[5].id if len(professors) > 5 else None),
+            Course(code="CCE290", name="Embedded Systems", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Spring")], description="Microcontrollers, real-time systems, IoT fundamentals.", instructor_id=professors[0].id if professors else None),
+            Course(code="CCE300", name="Machine Learning", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Fall")], description="Supervised and unsupervised learning, neural networks, deep learning.", instructor_id=professors[1].id if len(professors) > 1 else None),
+            Course(code="CCE310", name="Cybersecurity", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Spring")], description="Network security, cryptography, ethical hacking, security policies.", instructor_id=professors[7].id if len(professors) > 7 else None),
+            Course(code="CCE400", name="Final Year Project I", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Fall")], description="First part of the capstone project. Proposal and design phase.", instructor_id=professors[0].id if professors else None),
+            Course(code="CCE410", name="Final Year Project II", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Spring")], description="Second part of the capstone project. Implementation and presentation.", instructor_id=professors[0].id if professors else None),
             # CS Courses
-            Course(code="CS101", name="Introduction to Programming", credits=3, department_id=cs.id, semester_offered="Fall", description="Fundamentals of programming using Python.", instructor_id=professors[1].id if len(professors) > 1 else None),
-            Course(code="CS201", name="Object-Oriented Programming", credits=3, department_id=cs.id, semester_offered="Spring", description="OOP concepts using Java: classes, inheritance, polymorphism.", instructor_id=professors[1].id if len(professors) > 1 else None),
-            Course(code="CS301", name="Algorithms", credits=3, department_id=cs.id, semester_offered="Fall", description="Algorithm design, complexity analysis, dynamic programming, greedy algorithms.", instructor_id=professors[1].id if len(professors) > 1 else None),
+            Course(code="CS101", name="Introduction to Programming", credits=3, department_id=cs.id, offered_seasons=[CourseOfferedSeason(season="Fall")], description="Fundamentals of programming using Python.", instructor_id=professors[1].id if len(professors) > 1 else None),
+            Course(code="CS201", name="Object-Oriented Programming", credits=3, department_id=cs.id, offered_seasons=[CourseOfferedSeason(season="Spring")], description="OOP concepts using Java: classes, inheritance, polymorphism.", instructor_id=professors[1].id if len(professors) > 1 else None),
+            Course(code="CS301", name="Algorithms", credits=3, department_id=cs.id, offered_seasons=[CourseOfferedSeason(season="Fall")], description="Algorithm design, complexity analysis, dynamic programming, greedy algorithms.", instructor_id=professors[1].id if len(professors) > 1 else None),
             # General
-            Course(code="MATH201", name="Calculus I", credits=3, department_id=cce.id, semester_offered="Fall", description="Limits, derivatives, integrals, fundamental theorem of calculus.", instructor_id=None),
-            Course(code="MATH202", name="Calculus II", credits=3, department_id=cce.id, semester_offered="Spring", description="Sequences, series, multivariable calculus.", instructor_id=None),
-            Course(code="PHYS201", name="Physics I", credits=3, department_id=cce.id, semester_offered="Fall", description="Mechanics, waves, thermodynamics.", instructor_id=None),
+            Course(code="MATH201", name="Calculus I", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Fall")], description="Limits, derivatives, integrals, fundamental theorem of calculus.", instructor_id=None),
+            Course(code="MATH202", name="Calculus II", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Spring")], description="Sequences, series, multivariable calculus.", instructor_id=None),
+            Course(code="PHYS201", name="Physics I", credits=3, department_id=cce.id, offered_seasons=[CourseOfferedSeason(season="Fall")], description="Mechanics, waves, thermodynamics.", instructor_id=None),
         ]
         db.add_all(courses_data)
         await db.flush()
@@ -362,7 +365,7 @@ async def seed():
             name="CCE Bachelor's Degree",
             department_id=cce.id,
             total_credits_required=sum(c.credits for c in plan_courses),
-            total_semesters=8,
+            total_semesters=10,  # IUL CCE is a 5-year / 10-semester program
         )
         db.add(cce_plan)
         await db.flush()
@@ -383,6 +386,66 @@ async def seed():
             )
         await db.flush()
 
+        print("Seeding semesters...")
+        # Calendar rows for every semester the seed will reference. Dates here
+        # are placeholders that match the convention in agent_config (Fall YYYY
+        # = Sep YYYY-1 to Jan YYYY; Spring YYYY = Feb YYYY to Jun YYYY).
+        semester_specs = [
+            ("Spring 2024", "Spring", 2024),
+            ("Fall 2025",   "Fall",   2025),
+            ("Spring 2025", "Spring", 2025),
+            ("Fall 2026",   "Fall",   2026),
+            ("Spring 2026", "Spring", 2026),
+        ]
+        from datetime import datetime, timedelta
+        semesters_by_name: dict[str, Semester] = {}
+        for name, season, year in semester_specs:
+            if season == "Spring":
+                start = date(year, 2, 1)
+                end = date(year, 5, 31)
+            else:  # Fall
+                # Fall YYYY runs Sep (YYYY-1) to Jan YYYY
+                start = date(year - 1, 9, 1)
+                end = date(year, 1, 31)
+            sem = Semester(
+                name=name,
+                type=season,
+                year=year,
+                start_date=start,
+                end_date=end,
+                registration_opens_at=datetime.combine(start, time(0, 0)) - timedelta(days=30),
+                registration_closes_at=datetime.combine(start, time(0, 0)) - timedelta(days=1),
+                add_drop_closes_at=datetime.combine(start, time(0, 0)) + timedelta(days=14),
+                is_current=(name == "Spring 2026"),
+            )
+            db.add(sem)
+            semesters_by_name[name] = sem
+        await db.flush()
+
+        # Helper: get or create a section for (course_id, semester_name).
+        sections_cache: dict[tuple[int, str], CourseSection] = {}
+
+        async def section_for(course_id: int, sem_name: str) -> CourseSection:
+            key = (course_id, sem_name)
+            if key in sections_cache:
+                return sections_cache[key]
+            sem = semesters_by_name[sem_name]
+            # Find the instructor on the course catalog (if any) as the default
+            course = next((c for c in courses_data if c.id == course_id), None)
+            instructor_id = course.instructor_id if course else None
+            section = CourseSection(
+                course_id=course_id,
+                semester_id=sem.id,
+                section_code="A",
+                instructor_id=instructor_id,
+                capacity=40,
+                enrolled_count=0,
+            )
+            db.add(section)
+            await db.flush()
+            sections_cache[key] = section
+            return section
+
         print("Seeding enrollments...")
         # Note: Semester labels follow the academic-year convention used at IUL:
         # "Fall YYYY" = the Fall semester of academic year ending in YYYY (Sep YYYY-1 to Jan YYYY).
@@ -401,22 +464,23 @@ async def seed():
                 end = min(start + 3, len(courses_data[:14]))
                 for course_idx in range(start, end):
                     grade = grades[course_idx % len(grades)]
+                    course_id = courses_data[course_idx].id
+                    section = await section_for(course_id, sem_name)
                     db.add(
                         StudentEnrollment(
                             student_id=student.id,
-                            course_id=courses_data[course_idx].id,
-                            semester=sem_name,
+                            section_id=section.id,
                             grade=grade.value,
                             status=EnrollmentStatus.COMPLETED.value,
                         )
                     )
 
             # Current semester enrollment
+            spring_section = await section_for(course_map["CCE400"].id, "Spring 2026")
             db.add(
                 StudentEnrollment(
                     student_id=student.id,
-                    course_id=course_map["CCE400"].id,
-                    semester="Spring 2026",
+                    section_id=spring_section.id,
                     status=EnrollmentStatus.ENROLLED.value,
                 )
             )
@@ -434,10 +498,10 @@ async def seed():
             (course_map["CCE400"].id, "Dr. Ahmad Khalil", "Friday", time(10, 0), time(12, 0), "Seminar Room", "Engineering Building"),
         ]
         for cid, instructor, day, start, end, room, building in schedule_data:
+            section = await section_for(cid, current_semester)
             db.add(
                 Schedule(
-                    course_id=cid,
-                    semester=current_semester,
+                    section_id=section.id,
                     instructor_name=instructor,
                     day_of_week=day,
                     start_time=start,
@@ -458,10 +522,10 @@ async def seed():
             (course_map["CCE270"].id, ExamType.FINAL.value, date(2026, 6, 19), time(9, 0), time(12, 0), "Hall A"),
         ]
         for cid, etype, edate, start, end, loc in exam_data:
+            section = await section_for(cid, current_semester)
             db.add(
                 Exam(
-                    course_id=cid,
-                    semester=current_semester,
+                    section_id=section.id,
                     exam_type=etype,
                     exam_date=edate,
                     start_time=start,
@@ -485,11 +549,12 @@ async def seed():
         await db.flush()
 
         print("Seeding financial records...")
+        spring_2026 = semesters_by_name["Spring 2026"]
         for student in students[:2]:
             db.add(
                 FinancialRecord(
                     student_id=student.id,
-                    semester="Spring 2026",
+                    semester_id=spring_2026.id,
                     total_amount=4250.00,
                     paid_amount=4250.00,
                     status="paid",

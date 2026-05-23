@@ -3,10 +3,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NotFoundError
 from app.models.course import Course
+from app.models.course_section import CourseSection
 from app.models.degree_plan import DegreePlan, DegreePlanCourse
 from app.models.enrollment import StudentEnrollment
 from app.models.financial import FinancialRecord
 from app.models.schedule import Schedule
+from app.models.semester import Semester
 from app.models.student import Student
 
 GRADE_POINTS = {
@@ -56,7 +58,11 @@ async def get_enrolled_courses(
         StudentEnrollment.student_id == student_id,
     )
     if semester:
-        query = query.where(StudentEnrollment.semester == semester)
+        query = query.where(
+            StudentEnrollment.section.has(
+                CourseSection.semester.has(Semester.name == semester)
+            )
+        )
     query = query.order_by(StudentEnrollment.enrolled_at.desc())
     result = await db.execute(query)
     return list(result.unique().scalars().all())
@@ -76,10 +82,7 @@ async def calculate_gpa(db: AsyncSession, student_id: int) -> dict:
     total_credits_attempted = 0
 
     for enrollment in enrollments:
-        course = await db.execute(
-            select(Course).where(Course.id == enrollment.course_id)
-        )
-        course = course.unique().scalar_one_or_none()
+        course = enrollment.course
         if not course:
             continue
 
@@ -101,7 +104,8 @@ async def calculate_gpa(db: AsyncSession, student_id: int) -> dict:
 async def get_student_transcript(db: AsyncSession, student_id: int) -> dict:
     rows = await db.execute(
         select(StudentEnrollment, Course)
-        .join(Course, Course.id == StudentEnrollment.course_id)
+        .join(CourseSection, CourseSection.id == StudentEnrollment.section_id)
+        .join(Course, Course.id == CourseSection.course_id)
         .where(StudentEnrollment.student_id == student_id)
         .where(StudentEnrollment.status == "completed")
         .where(StudentEnrollment.grade != None)
@@ -211,14 +215,23 @@ async def get_degree_progress(db: AsyncSession, student_id: int) -> dict:
     )
     in_progress_ids = {e.course_id for e in active_enrollments.unique().scalars().all()}
 
+    # Bulk-fetch all courses referenced by the plan in a single query (avoids
+    # N+1 — this used to be a separate SELECT per plan_course inside the loop,
+    # which made every student page slow because the sidebar calls this on
+    # every navigation).
+    plan_course_ids = [pc.course_id for pc in plan_courses]
+    courses_rows = await db.execute(
+        select(Course).where(Course.id.in_(plan_course_ids))
+    )
+    courses_by_id = {c.id: c for c in courses_rows.unique().scalars().all()}
+
     credits_completed = 0
     credits_in_progress = 0
     in_progress = []
     remaining = []
 
     for pc in plan_courses:
-        course = await db.execute(select(Course).where(Course.id == pc.course_id))
-        course = course.unique().scalar_one_or_none()
+        course = courses_by_id.get(pc.course_id)
         if not course:
             continue
 
@@ -288,7 +301,8 @@ async def maybe_mark_graduated(db: AsyncSession, student_id: int) -> bool:
 
     credits_rows = await db.execute(
         select(Course.credits)
-        .join(StudentEnrollment, StudentEnrollment.course_id == Course.id)
+        .join(CourseSection, CourseSection.course_id == Course.id)
+        .join(StudentEnrollment, StudentEnrollment.section_id == CourseSection.id)
         .where(StudentEnrollment.student_id == student_id)
         .where(StudentEnrollment.status == "completed")
         .where(StudentEnrollment.grade != "F")
@@ -362,13 +376,19 @@ async def check_prerequisites(
     )
     completed_ids = {e.course_id for e in completed.unique().scalars().all()}
 
+    # Bulk-fetch all prereq courses in one query (avoid N+1).
+    prereq_course_ids = [p.prerequisite_course_id for p in prereqs]
+    prereq_courses_rows = await db.execute(
+        select(Course).where(Course.id.in_(prereq_course_ids))
+    )
+    prereq_courses_by_id = {
+        c.id: c for c in prereq_courses_rows.unique().scalars().all()
+    }
+
     met = []
     missing = []
     for prereq in prereqs:
-        prereq_course = await db.execute(
-            select(Course).where(Course.id == prereq.prerequisite_course_id)
-        )
-        prereq_course = prereq_course.unique().scalar_one_or_none()
+        prereq_course = prereq_courses_by_id.get(prereq.prerequisite_course_id)
         if not prereq_course:
             continue
 
@@ -403,8 +423,12 @@ async def register_for_course(
     existing = await db.execute(
         select(StudentEnrollment)
         .where(StudentEnrollment.student_id == student_id)
-        .where(StudentEnrollment.course_id == course.id)
-        .where(StudentEnrollment.semester == semester)
+        .where(
+            StudentEnrollment.section.has(
+                (CourseSection.course_id == course.id)
+                & CourseSection.semester.has(Semester.name == semester)
+            )
+        )
         .where(StudentEnrollment.status == "enrolled")
     )
     if existing.unique().scalar_one_or_none():
@@ -422,11 +446,26 @@ async def register_for_course(
             "error": f"Missing prerequisites: {', '.join(missing_names)}.",
         }
 
+    # Look up the section for (course, semester) so the new section_id FK is
+    # populated. Old course_id + semester columns are still written for the
+    # Step 3b backward-compat window; they will be removed in Step 3c.
+    section_result = await db.execute(
+        select(CourseSection)
+        .join(Semester, Semester.id == CourseSection.semester_id)
+        .where(CourseSection.course_id == course.id)
+        .where(Semester.name == semester)
+    )
+    section = section_result.unique().scalars().first()
+    if not section:
+        return {
+            "success": False,
+            "error": f"No section of {course_code} is open in {semester}.",
+        }
+
     # Enroll
     enrollment = StudentEnrollment(
         student_id=student_id,
-        course_id=course.id,
-        semester=semester,
+        section_id=section.id,
         status="enrolled",
     )
     db.add(enrollment)
@@ -456,8 +495,12 @@ async def drop_course(
     enrollment_result = await db.execute(
         select(StudentEnrollment)
         .where(StudentEnrollment.student_id == student_id)
-        .where(StudentEnrollment.course_id == course.id)
-        .where(StudentEnrollment.semester == semester)
+        .where(
+            StudentEnrollment.section.has(
+                (CourseSection.course_id == course.id)
+                & CourseSection.semester.has(Semester.name == semester)
+            )
+        )
         .where(StudentEnrollment.status == "enrolled")
     )
     enrollment = enrollment_result.unique().scalar_one_or_none()
@@ -485,17 +528,19 @@ async def get_student_schedule(
     enrolled = await db.execute(
         select(StudentEnrollment)
         .where(StudentEnrollment.student_id == student_id)
-        .where(StudentEnrollment.semester == semester)
+        .where(
+            StudentEnrollment.section.has(
+                CourseSection.semester.has(Semester.name == semester)
+            )
+        )
         .where(StudentEnrollment.status == "enrolled")
     )
-    course_ids = [e.course_id for e in enrolled.unique().scalars().all()]
-    if not course_ids:
+    section_ids = [e.section_id for e in enrolled.unique().scalars().all()]
+    if not section_ids:
         return []
 
     schedules = await db.execute(
-        select(Schedule)
-        .where(Schedule.course_id.in_(course_ids))
-        .where(Schedule.semester == semester)
+        select(Schedule).where(Schedule.section_id.in_(section_ids))
     )
     return list(schedules.unique().scalars().all())
 
@@ -507,20 +552,20 @@ async def get_upcoming_exams(
     from datetime import date
     from app.models.exam import Exam
 
-    # Get student's enrolled course IDs
+    # Get student's enrolled section IDs
     enrolled = await db.execute(
         select(StudentEnrollment)
         .where(StudentEnrollment.student_id == student_id)
         .where(StudentEnrollment.status == "enrolled")
     )
-    course_ids = [e.course_id for e in enrolled.unique().scalars().all()]
-    if not course_ids:
+    section_ids = [e.section_id for e in enrolled.unique().scalars().all()]
+    if not section_ids:
         return []
 
-    # Get exams for those courses that are in the future
+    # Get exams for those sections that are in the future
     exams = await db.execute(
         select(Exam)
-        .where(Exam.course_id.in_(course_ids))
+        .where(Exam.section_id.in_(section_ids))
         .where(Exam.exam_date >= date.today())
         .order_by(Exam.exam_date.asc(), Exam.start_time.asc())
     )
@@ -538,13 +583,15 @@ async def get_student_exams(
         .where(StudentEnrollment.student_id == student_id)
         .where(StudentEnrollment.status == "enrolled")
     )
-    course_ids = [e.course_id for e in enrolled.unique().scalars().all()]
-    if not course_ids:
+    section_ids = [e.section_id for e in enrolled.unique().scalars().all()]
+    if not section_ids:
         return []
 
-    query = select(Exam).where(Exam.course_id.in_(course_ids))
+    query = select(Exam).where(Exam.section_id.in_(section_ids))
     if semester:
-        query = query.where(Exam.semester == semester)
+        query = query.where(
+            Exam.section.has(CourseSection.semester.has(Semester.name == semester))
+        )
     query = query.order_by(Exam.exam_date.asc(), Exam.start_time.asc())
 
     result = await db.execute(query)

@@ -16,6 +16,7 @@ from app.services import (
     department_head_service,
     professor_service,
     rag_service,
+    registration_service,
     student_service,
     university_service,
 )
@@ -150,12 +151,253 @@ class FunctionExecutor:
         )
         return result
 
+    async def _registration_status(self, args: dict) -> dict:
+        """Read-only: report whether registration is open for the current
+        semester, the window dates, and the student's year-of-study."""
+        sid = self._require_student()
+        from datetime import datetime as _dt, timezone as _tz
+        try:
+            sem = await registration_service.get_current_semester(self.db)
+        except Exception as e:  # NotFoundError -> nothing marked is_current
+            return {
+                "success": False,
+                "error": "No current semester is set yet. Ask an admin to mark one.",
+                "data": {"reason": str(e)},
+            }
+        year_of_study = await registration_service.get_student_year_of_study(self.db, sid)
+        now = _dt.now(_tz.utc)
+        registration_open_now = (
+            sem.registration_opens_at <= now < sem.registration_closes_at
+        )
+        return {
+            "success": True,
+            "data": {
+                "semester_name": sem.name,
+                "semester_type": sem.type,
+                "year": sem.year,
+                "start_date": str(sem.start_date),
+                "end_date": str(sem.end_date),
+                "registration_opens_at": sem.registration_opens_at.isoformat(),
+                "registration_closes_at": sem.registration_closes_at.isoformat(),
+                "add_drop_closes_at": sem.add_drop_closes_at.isoformat(),
+                "registration_open_now": registration_open_now,
+                "student_year_of_study": year_of_study,
+            },
+        }
+
+    async def _list_semesters(self, args: dict) -> dict:
+        """Read-only: list every semester in the system with its dates and
+        whether it has started / ended / is current. Lets the AI answer
+        questions about specific semesters (not just the registration target)."""
+        from datetime import date as _date
+        semesters = await registration_service.list_semesters(self.db)
+        today = _date.today()
+        data = [
+            {
+                "name": s.name,
+                "type": s.type,
+                "year": s.year,
+                "start_date": str(s.start_date),
+                "end_date": str(s.end_date),
+                "registration_opens_at": s.registration_opens_at.isoformat(),
+                "registration_closes_at": s.registration_closes_at.isoformat(),
+                "add_drop_closes_at": s.add_drop_closes_at.isoformat(),
+                "is_current": s.is_current,
+                "has_started": s.start_date <= today,
+                "has_ended": s.end_date < today,
+                "in_progress": s.start_date <= today <= s.end_date,
+            }
+            for s in semesters
+        ]
+        return {"success": True, "data": data, "today": str(today)}
+
+    async def _list_eligible_courses(self, args: dict) -> dict:
+        """Read-only: list courses the authenticated student can register for
+        in the current semester, with their open sections."""
+        sid = self._require_student()
+        try:
+            eligibles = await registration_service.get_eligible_courses(self.db, sid)
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+        data = []
+        for ec in eligibles:
+            sections = [
+                {
+                    "section_id": s.id,
+                    "section_code": s.section_code,
+                    "instructor": (
+                        f"{s.instructor.first_name} {s.instructor.last_name}".strip()
+                        if s.instructor else None
+                    ),
+                    "capacity": s.capacity,
+                    "enrolled_count": s.enrolled_count,
+                    "seats_left": max(0, s.capacity - s.enrolled_count),
+                }
+                for s in ec.sections
+            ]
+            data.append({
+                "course_code": ec.course.code,
+                "course_name": ec.course.name,
+                "credits": ec.course.credits,
+                "course_year": ec.course_year,
+                "description": ec.course.description,
+                "sections": sections,
+            })
+        return {"success": True, "data": data, "count": len(data)}
+
     async def _drop_course(self, args: dict) -> dict:
         sid = self._require_student()
         result = await student_service.drop_course(
             self.db, sid, args["course_code"], args["semester"]
         )
         return result
+
+    async def _register_for_sections(self, args: dict) -> dict:
+        """Section-aware registration. Caller (the AI) must have already
+        confirmed with the student before invoking this — see the
+        REGISTRATION FLOW rule in the system prompt."""
+        sid = self._require_student()
+        section_ids = args.get("section_ids") or []
+        if not section_ids:
+            return {"success": False, "error": "No section_ids provided."}
+
+        # Server-side safety net: agents sometimes pass section_ids that they
+        # remembered from earlier conversation turns and aren't actually
+        # eligible. Re-check against the current eligibility list and reject
+        # with a clear, AI-readable error before hitting validate_cart.
+        eligibles = await registration_service.get_eligible_courses(self.db, sid)
+        valid_ids = {s.id for ec in eligibles for s in ec.sections}
+        invalid = [int(x) for x in section_ids if int(x) not in valid_ids]
+        if invalid:
+            sample = ", ".join(
+                f"{ec.course.code}:{s.id}" for ec in eligibles for s in ec.sections
+            ) or "(none — no eligible courses right now)"
+            return {
+                "success": False,
+                "error": (
+                    f"section_ids {invalid} are not in the current eligible set "
+                    f"(they may be from a past semester or hallucinated). Call "
+                    f"list_eligible_courses to get the real IDs. Valid: {sample}"
+                ),
+                "invalid_section_ids": invalid,
+                "valid_section_ids": sorted(valid_ids),
+            }
+
+        try:
+            enrollments = await registration_service.register(
+                self.db, sid, [int(x) for x in section_ids]
+            )
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+        data = []
+        total_credits = 0
+        for e in enrollments:
+            course = e.section.course if e.section else None
+            if course:
+                data.append({
+                    "enrollment_id": e.id,
+                    "course_code": course.code,
+                    "course_name": course.name,
+                    "section_code": e.section.section_code,
+                    "credits": course.credits,
+                })
+                total_credits += course.credits
+        return {
+            "success": True,
+            "enrolled": data,
+            "total_credits": total_credits,
+        }
+
+    async def _register_for_courses(self, args: dict) -> dict:
+        """Course-code based registration: caller passes course CODES (e.g.
+        'CCE410'), executor resolves them to the first non-full eligible
+        section. This is the preferred chat-based path — LLMs handle course
+        codes reliably but routinely hallucinate integer section_ids."""
+        sid = self._require_student()
+        course_codes = args.get("course_codes") or []
+        if not course_codes:
+            return {"success": False, "error": "No course_codes provided."}
+
+        # Normalize to upper-case for matching
+        wanted = [c.strip().upper() for c in course_codes if c and c.strip()]
+
+        # Pull the fresh eligible list and pick the first non-full section
+        # for each requested course.
+        eligibles = await registration_service.get_eligible_courses(self.db, sid)
+        by_code = {ec.course.code.upper(): ec for ec in eligibles}
+
+        section_ids: list[int] = []
+        resolution: list[dict] = []
+        unmatched: list[str] = []
+        for code in wanted:
+            ec = by_code.get(code)
+            if not ec:
+                unmatched.append(code)
+                continue
+            open_sec = next(
+                (s for s in ec.sections if s.capacity - s.enrolled_count > 0),
+                None,
+            )
+            if not open_sec:
+                unmatched.append(f"{code} (all sections full)")
+                continue
+            section_ids.append(open_sec.id)
+            resolution.append({
+                "course_code": ec.course.code,
+                "section_code": open_sec.section_code,
+                "section_id": open_sec.id,
+                "credits": ec.course.credits,
+            })
+
+        if unmatched:
+            available = ", ".join(by_code.keys()) or "(none)"
+            return {
+                "success": False,
+                "error": (
+                    f"Could not resolve: {', '.join(unmatched)}. "
+                    f"Currently eligible courses: {available}."
+                ),
+                "unmatched": unmatched,
+            }
+
+        try:
+            enrollments = await registration_service.register(
+                self.db, sid, section_ids
+            )
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+        data = []
+        total_credits = 0
+        for e in enrollments:
+            course = e.section.course if e.section else None
+            if course:
+                data.append({
+                    "enrollment_id": e.id,
+                    "course_code": course.code,
+                    "course_name": course.name,
+                    "section_code": e.section.section_code,
+                    "credits": course.credits,
+                })
+                total_credits += course.credits
+        return {
+            "success": True,
+            "enrolled": data,
+            "resolved_sections": resolution,
+            "total_credits": total_credits,
+        }
+
+    async def _drop_enrollment(self, args: dict) -> dict:
+        """Drop a specific enrollment by its enrollment_id (preferred over
+        the legacy drop_course which takes course_code + semester strings).
+        Caller must have already confirmed with the student."""
+        sid = self._require_student()
+        try:
+            await registration_service.drop(self.db, sid, args["enrollment_id"])
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+        return {"success": True, "enrollment_id": args["enrollment_id"]}
 
     async def _get_upcoming_exams(self, args: dict) -> dict:
         from datetime import date as _date
@@ -191,7 +433,7 @@ class FunctionExecutor:
                 "name": c.name,
                 "credits": c.credits,
                 "department": c.department.name if c.department else None,
-                "semester_offered": c.semester_offered,
+                "offered_seasons": [s.season for s in (c.offered_seasons or [])],
                 "instructor": (
                     f"{c.instructor.title or ''} {c.instructor.first_name} {c.instructor.last_name}".strip()
                     if c.instructor else None
@@ -237,7 +479,7 @@ class FunctionExecutor:
                 "description": course.description,
                 "credits": course.credits,
                 "department": course.department.name if course.department else None,
-                "semester_offered": course.semester_offered,
+                "offered_seasons": [s.season for s in (course.offered_seasons or [])],
                 "instructor": instructor_name,
                 "prerequisites": prereqs,
             },
@@ -440,7 +682,7 @@ class FunctionExecutor:
                 "code": c.code,
                 "name": c.name,
                 "credits": c.credits,
-                "semester_offered": c.semester_offered,
+                "offered_seasons": [s.season for s in (c.offered_seasons or [])],
             }
             for c in courses
         ]
@@ -556,8 +798,13 @@ class FunctionExecutor:
         "get_enrolled_courses": _get_enrolled_courses,
         "get_financial_summary": _get_financial_summary,
         "check_prerequisites": _check_prerequisites,
-        "register_for_course": _register_for_course,
-        "drop_course": _drop_course,
+        # Registration WRITE tools intentionally disabled — chat-driven
+        # registration was unreliable (LLM hallucinates section IDs and
+        # tool-call errors), and the Registration page UI is the source of
+        # truth. The AI keeps its READ-ONLY view via the tools below.
+        "registration_status": _registration_status,
+        "list_semesters": _list_semesters,
+        "list_eligible_courses": _list_eligible_courses,
         "get_upcoming_exams": _get_upcoming_exams,
         # University functions
         "search_courses": _search_courses,

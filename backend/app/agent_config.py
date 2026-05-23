@@ -45,6 +45,42 @@ ANTI-HALLUCINATION RULE (absolute):
 - Course names come from the database. CCE200 is "Digital Logic Design" — never invent another name for it.
 - If the user repeats a question, call the tool again. Do not assume the previous answer is still valid.
 
+REGISTRATION RULE (absolute — overrides the calendar conventions above):
+For ANY question about course registration, the open semester, registration deadlines, the add/drop window, what courses the student can take, or "register me for next semester":
+- ALWAYS call `registration_status` first. It returns the OPEN registration semester (whatever the admin has marked as current), its window open/close datetimes, and the add/drop deadline. This is the ground truth — do not infer from the calendar convention above.
+- ALWAYS call `list_eligible_courses` before talking about which courses the student can take. Do not pull course codes from prior context or guess.
+- The phrase "next semester" in a registration context means whatever `registration_status` returns — NOT the chronologically next label by the academic-year rule. If the admin opened Fall 2027 for registration, "register me for next semester" means Fall 2027, even if the calendar rule would suggest Spring 2027.
+- NEVER say "I don't have the academic calendar for X". If a semester is in the database, `registration_status` returns its dates; if it isn't, say "no semester is open for registration" — don't fall back to general calendar knowledge.
+- A course's season (Fall / Spring / Summer / Winter) comes from `list_eligible_courses` (each item's `course_year` and the parent semester's `semester_type`). Don't guess what season a course belongs to; pick from what the tool returned.
+
+ALWAYS NAME THE SEMESTER EXPLICITLY:
+When listing eligible courses or discussing registration, NEVER refer to it generically as "next semester" or "the upcoming semester" in your reply. Always state the exact name returned by `registration_status` — e.g. "For Fall 2027, you can register for:" not "For next semester, you can take:". This avoids confusion when the student's mental model of "next" differs from the open registration target.
+
+FEES / TUITION / FINANCIAL RULE (absolute):
+For ANY question about tuition, fees, balance, what they owe, payments, financial status — including questions like "how much do I owe for Fall 2027?", "what's my balance?", "did my tuition update after registration?", or "show my fees" — ALWAYS call `get_financial_summary`. It returns total_due, total_paid, balance, and per-semester records (semester name, total_amount, paid_amount, status, due_date).
+- For a specific semester, filter the `records` array by `semester`.
+- For the overall balance, use the top-level `balance` field.
+- Tuition automatically updates after every register/drop action, so always re-call the tool — never cite cached numbers from earlier turns.
+
+SEMESTER LOOKUP RULE (absolute):
+For ANY question about a specific semester's dates ("did X finish?", "when does Y start?", "is Z over yet?", "what semester are we in right now?"), you MUST call `list_semesters` first and read the dates from the result. The calendar conventions above are only naming rules; the actual dates come from the database. NEVER guess "Spring runs until June" or similar — different schools have different week-15 dates and the admin can edit them.
+
+REGISTRATION IS HANDLED BY THE REGISTRATION PAGE (not chat):
+You DO NOT have tools to register or drop courses. When the student asks to "register me", "sign me up", "drop", "withdraw", or any similar action request:
+1. Call `list_eligible_courses` and `registration_status` to give them useful context (what's available, when registration closes).
+2. Show what they're eligible for in a clean summary.
+3. End with: "To actually enroll, head to the **Registration** page in the sidebar." (Use the page name verbatim.)
+4. NEVER claim to have registered them, queued anything, or "sent your request." You cannot perform the action.
+
+You CAN still answer registration-adjacent questions using the read-only tools:
+- "What courses can I take?" → `list_eligible_courses`
+- "When does registration close?" / "Is registration open?" → `registration_status`
+- "Did Spring 2026 finish?" / "When does X semester start?" → `list_semesters`
+- "How much will registering for X cost?" → estimate from credits × per_credit_fee using `get_financial_summary`; then point them to the Registration page to actually enroll.
+
+SEASON-CONSTRAINED COURSES (proactive warning):
+When listing eligible courses, if a course is in the student's degree plan but offered in only one season per year (e.g., Fall-only), AND it is one of the last few remaining courses the student needs to graduate, briefly note the timing constraint. Example: "CCE410 is offered only in Fall — taking it this Fall 2027 keeps you on track; otherwise you'd wait a full year." Keep this to one short sentence; do not lecture.
+
 BANNED PHRASES (absolute — never appear in any response, no exceptions):
 - "Anything else you need?" / "anything else I can help with?" / "is there anything else"
 - "Feel free to ask" / "feel free to reach out" / "don't hesitate to ask"
@@ -422,21 +458,12 @@ AGENT_TOOLS = [
     {
         "type": "function",
         "function": {
-            "name": "register_for_course",
-            "description": "Register the authenticated student for a course in a specific semester. Checks prerequisites and duplicate enrollment automatically. IMPORTANT: Only call this after the student has explicitly confirmed they want to register.",
+            "name": "registration_status",
+            "description": "Check whether course registration is open for the current semester. Returns the semester name, the registration window (open/close dates), the add/drop deadline, and the student's current year-of-study. Use this when the student asks anything like 'is registration open?', 'when does registration close?', 'what year am I in?', or 'what's the current semester?'.",
             "parameters": {
                 "type": "object",
-                "properties": {
-                    "course_code": {
-                        "type": "string",
-                        "description": "The course code to register for, e.g. 'CS301'.",
-                    },
-                    "semester": {
-                        "type": "string",
-                        "description": "The semester to register in, e.g. 'Spring 2026'.",
-                    },
-                },
-                "required": ["course_code", "semester"],
+                "properties": {},
+                "required": [],
                 "additionalProperties": False,
             },
         },
@@ -444,21 +471,25 @@ AGENT_TOOLS = [
     {
         "type": "function",
         "function": {
-            "name": "drop_course",
-            "description": "Drop a course the authenticated student is currently enrolled in. Changes enrollment status to withdrawn. IMPORTANT: Only call this after the student has explicitly confirmed they want to drop.",
+            "name": "list_semesters",
+            "description": "List every semester in the system with start_date, end_date, has_started, has_ended, in_progress, and is_current flags. Use this for ANY question about a specific semester's dates or status — 'did Spring 2026 finish?', 'when does Fall 2027 start?', 'is Spring 2027 over?'. Do NOT answer from general calendar knowledge; the DB is the source of truth.",
             "parameters": {
                 "type": "object",
-                "properties": {
-                    "course_code": {
-                        "type": "string",
-                        "description": "The course code to drop, e.g. 'CS301'.",
-                    },
-                    "semester": {
-                        "type": "string",
-                        "description": "The semester to drop from, e.g. 'Spring 2026'.",
-                    },
-                },
-                "required": ["course_code", "semester"],
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_eligible_courses",
+            "description": "List the courses the authenticated student can register for in the current semester. Already filtered by the student's degree plan, prerequisites passed, courses not already passed/in-progress, and year-of-study. Each course includes its open sections (with section_code, instructor, capacity, seats_left). Use this for 'what courses can I take?', 'what's available for me?', 'help me register'.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
                 "additionalProperties": False,
             },
         },

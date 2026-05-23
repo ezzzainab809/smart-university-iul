@@ -8,7 +8,10 @@ from app.core.exceptions import ForbiddenError, NotFoundError
 from app.models.announcement import Announcement
 from app.models.campus_location import CampusLocation
 from app.models.course import Course, Prerequisite
+from app.models.course_offered_season import CourseOfferedSeason
+from app.models.course_section import CourseSection
 from app.models.dean import Dean
+from app.models.semester import Semester
 from app.models.department import Department
 from app.models.department_head import DepartmentHead
 from app.models.exam import Exam
@@ -76,7 +79,13 @@ async def get_all_courses(
     if department_id:
         query = query.where(Course.department_id == department_id)
     if semester:
-        query = query.where(Course.semester_offered.ilike(f"%{semester}%"))
+        # Accept either a season ("Fall") or a full semester name ("Fall 2026")
+        # by extracting the first word and matching the offered season.
+        season = semester.strip().split()[0] if semester.strip() else ""
+        if season in ("Fall", "Spring", "Summer", "Winter"):
+            query = query.where(
+                Course.offered_seasons.any(CourseOfferedSeason.season == season)
+            )
     query = query.offset(skip).limit(limit)
     result = await db.execute(query)
     return list(result.unique().scalars().all())
@@ -91,8 +100,12 @@ async def get_course(db: AsyncSession, course_id: int) -> Course:
 
 
 async def create_course(db: AsyncSession, data: dict) -> Course:
+    seasons = data.pop("offered_seasons", None) or []
     course = Course(**data)
     db.add(course)
+    await db.flush()
+    for season in seasons:
+        db.add(CourseOfferedSeason(course_id=course.id, season=season))
     await db.commit()
     await db.refresh(course)
     return course
@@ -100,9 +113,16 @@ async def create_course(db: AsyncSession, data: dict) -> Course:
 
 async def update_course(db: AsyncSession, course_id: int, data: dict) -> Course:
     course = await get_course(db, course_id)
+    seasons = data.pop("offered_seasons", None)
     for key, value in data.items():
         if value is not None:
             setattr(course, key, value)
+    if seasons is not None:
+        # Replace the full set of offered seasons. cascade="all, delete-orphan"
+        # on the relationship handles row deletion.
+        course.offered_seasons.clear()
+        for season in seasons:
+            course.offered_seasons.append(CourseOfferedSeason(season=season))
     await db.commit()
     await db.refresh(course)
     return course
@@ -143,9 +163,13 @@ async def get_schedules(
 ) -> list[Schedule]:
     query = select(Schedule)
     if course_id:
-        query = query.where(Schedule.course_id == course_id)
+        query = query.where(
+            Schedule.section.has(CourseSection.course_id == course_id)
+        )
     if semester:
-        query = query.where(Schedule.semester == semester)
+        query = query.where(
+            Schedule.section.has(CourseSection.semester.has(Semester.name == semester))
+        )
     query = query.offset(skip).limit(limit)
     result = await db.execute(query)
     return list(result.unique().scalars().all())
@@ -159,7 +183,46 @@ async def get_schedule(db: AsyncSession, schedule_id: int) -> Schedule:
     return schedule
 
 
+async def _resolve_section(
+    db: AsyncSession,
+    section_id: int | None,
+    course_id: int | None,
+    semester: str | None,
+) -> CourseSection | None:
+    """During the Step 3b bridge window, callers may supply either section_id
+    or (course_id, semester). Return the matching CourseSection or None."""
+    if section_id is not None:
+        result = await db.execute(
+            select(CourseSection).where(CourseSection.id == section_id)
+        )
+        return result.unique().scalars().first()
+    if course_id is not None and semester:
+        result = await db.execute(
+            select(CourseSection)
+            .join(Semester, Semester.id == CourseSection.semester_id)
+            .where(CourseSection.course_id == course_id)
+            .where(Semester.name == semester)
+        )
+        return result.unique().scalars().first()
+    return None
+
+
 async def create_schedule(db: AsyncSession, data: dict) -> Schedule:
+    # Accept either section_id directly or (course_id, semester) pair; drop
+    # the legacy fields after resolution since the Schedule model no longer
+    # has them as columns.
+    section = await _resolve_section(
+        db,
+        section_id=data.get("section_id"),
+        course_id=data.pop("course_id", None),
+        semester=data.pop("semester", None),
+    )
+    if section is None:
+        raise NotFoundError(
+            "Could not find a course_section for the given section_id or "
+            "(course_id, semester) pair."
+        )
+    data["section_id"] = section.id
     schedule = Schedule(**data)
     db.add(schedule)
     await db.commit()
@@ -195,15 +258,31 @@ async def get_exams(
 ) -> list[Exam]:
     query = select(Exam)
     if course_id:
-        query = query.where(Exam.course_id == course_id)
+        query = query.where(
+            Exam.section.has(CourseSection.course_id == course_id)
+        )
     if semester:
-        query = query.where(Exam.semester == semester)
+        query = query.where(
+            Exam.section.has(CourseSection.semester.has(Semester.name == semester))
+        )
     query = query.offset(skip).limit(limit)
     result = await db.execute(query)
     return list(result.unique().scalars().all())
 
 
 async def create_exam(db: AsyncSession, data: dict) -> Exam:
+    section = await _resolve_section(
+        db,
+        section_id=data.get("section_id"),
+        course_id=data.pop("course_id", None),
+        semester=data.pop("semester", None),
+    )
+    if section is None:
+        raise NotFoundError(
+            "Could not find a course_section for the given section_id or "
+            "(course_id, semester) pair."
+        )
+    data["section_id"] = section.id
     exam = Exam(**data)
     db.add(exam)
     await db.commit()

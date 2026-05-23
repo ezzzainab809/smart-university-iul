@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,7 +14,17 @@ from app.schemas.student import (
     TranscriptResponse,
 )
 from app.schemas.financial import FinancialSummary
-from app.services import student_service
+from app.schemas.registration import (
+    CartValidateRequest,
+    CartValidationResponse,
+    CurrentSemesterRead,
+    EligibleCourseRead,
+    RegisterRequest,
+    RegistrationResultItem,
+    RegistrationResultResponse,
+    SectionRead,
+)
+from app.services import registration_service, student_service
 
 router = APIRouter(prefix="/api/students", tags=["Students"])
 
@@ -49,6 +61,7 @@ async def get_my_courses(
             course_name=e.course.name if e.course else None,
             credits=e.course.credits if e.course else None,
             semester=e.semester,
+            section_id=e.section_id,
             grade=e.grade,
             status=e.status,
         )
@@ -133,3 +146,149 @@ async def get_my_schedule(
         }
         for s in schedules
     ]
+
+
+# ── Registration ────────────────────────────────────────────────────────────
+
+
+def _section_to_read(sec) -> SectionRead:
+    instructor_name = None
+    if sec.instructor:
+        first = getattr(sec.instructor, "first_name", "") or ""
+        last = getattr(sec.instructor, "last_name", "") or ""
+        instructor_name = f"{first} {last}".strip() or None
+    return SectionRead(
+        id=sec.id,
+        course_id=sec.course_id,
+        section_code=sec.section_code,
+        semester_id=sec.semester_id,
+        instructor_id=sec.instructor_id,
+        instructor_name=instructor_name,
+        capacity=sec.capacity,
+        enrolled_count=sec.enrolled_count,
+        seats_left=max(0, sec.capacity - sec.enrolled_count),
+    )
+
+
+@router.get(
+    "/me/registration/current-semester", response_model=CurrentSemesterRead
+)
+async def registration_current_semester(
+    student: Student = Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    sem = await registration_service.get_current_semester(db)
+    now = datetime.now(timezone.utc)
+    year_of_study = await registration_service.get_student_year_of_study(db, student.id)
+    return CurrentSemesterRead(
+        id=sem.id,
+        name=sem.name,
+        type=sem.type,
+        year=sem.year,
+        start_date=sem.start_date,
+        end_date=sem.end_date,
+        registration_opens_at=sem.registration_opens_at,
+        registration_closes_at=sem.registration_closes_at,
+        add_drop_closes_at=sem.add_drop_closes_at,
+        is_current=sem.is_current,
+        registration_open_now=(
+            sem.registration_opens_at <= now < sem.registration_closes_at
+        ),
+        student_year_of_study=year_of_study,
+    )
+
+
+@router.get(
+    "/me/registration/eligible-courses",
+    response_model=list[EligibleCourseRead],
+)
+async def registration_eligible_courses(
+    student: Student = Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    eligibles = await registration_service.get_eligible_courses(db, student.id)
+    return [
+        EligibleCourseRead(
+            course_id=ec.course.id,
+            code=ec.course.code,
+            name=ec.course.name,
+            credits=ec.course.credits,
+            description=ec.course.description,
+            course_year=ec.course_year,
+            sections=[_section_to_read(s) for s in ec.sections],
+        )
+        for ec in eligibles
+    ]
+
+
+@router.get(
+    "/me/registration/sections", response_model=list[SectionRead]
+)
+async def registration_sections_for_course(
+    course_id: int = Query(...),
+    student: Student = Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    # Reuse get_eligible_courses and pick out the requested course's sections.
+    # This keeps eligibility rules consistent with the listing endpoint.
+    eligibles = await registration_service.get_eligible_courses(db, student.id)
+    for ec in eligibles:
+        if ec.course.id == course_id:
+            return [_section_to_read(s) for s in ec.sections]
+    return []
+
+
+@router.post(
+    "/me/registration/validate", response_model=CartValidationResponse
+)
+async def registration_validate(
+    body: CartValidateRequest,
+    student: Student = Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await registration_service.validate_cart(
+        db, student.id, body.section_ids
+    )
+    return CartValidationResponse(
+        ok=result.ok,
+        errors=result.errors,
+        warnings=result.warnings,
+        total_credits=result.total_credits,
+    )
+
+
+@router.post(
+    "/me/registration", response_model=RegistrationResultResponse
+)
+async def registration_register(
+    body: RegisterRequest,
+    student: Student = Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    enrollments = await registration_service.register(
+        db, student.id, body.section_ids
+    )
+    items = [
+        RegistrationResultItem(
+            enrollment_id=e.id,
+            section_id=e.section_id,
+            course_code=e.course.code if e.course else "",
+            course_name=e.course.name if e.course else "",
+            credits=e.course.credits if e.course else 0,
+        )
+        for e in enrollments
+    ]
+    return RegistrationResultResponse(
+        enrolled=items,
+        total_credits=sum(i.credits for i in items),
+    )
+
+
+@router.delete("/me/registration/{enrollment_id}")
+async def registration_drop(
+    enrollment_id: int,
+    student: Student = Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    await registration_service.drop(db, student.id, enrollment_id)
+    return {"success": True, "enrollment_id": enrollment_id}

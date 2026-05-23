@@ -20,11 +20,13 @@ export default function ProfessorCoursesPage() {
 
   const availableSemesters = useMemo(() => {
     const set = new Set<SemesterType>()
-    for (const c of allCourses) set.add(c.semester_offered)
+    for (const c of allCourses) {
+      for (const s of c.offered_seasons) set.add(s)
+    }
     return Array.from(set)
   }, [allCourses])
 
-  const filtered = filter === 'all' ? allCourses : allCourses.filter((c) => c.semester_offered === filter)
+  const filtered = filter === 'all' ? allCourses : allCourses.filter((c) => c.offered_seasons.includes(filter))
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-10">
@@ -69,7 +71,7 @@ export default function ProfessorCoursesPage() {
           {filtered.map((c) => (
             <Link
               key={c.id}
-              to={`/professor/courses/${c.id}/students?semester=${encodeURIComponent(c.semester_offered)}`}
+              to={`/professor/courses/${c.id}/students?semester=${encodeURIComponent(c.offered_seasons[0] ?? '')}`}
               className="rounded-sm p-6 block transition-all hover:-translate-y-0.5"
               style={{
                 backgroundColor: '#ffffff',
@@ -88,7 +90,7 @@ export default function ProfessorCoursesPage() {
                   className="text-[10px] tracking-[0.2em] uppercase font-semibold px-2 py-1 rounded-sm"
                   style={{ color: IUL_NAVY, backgroundColor: 'rgba(219,208,190,0.3)' }}
                 >
-                  {c.semester_offered}
+                  {c.offered_seasons.join(' / ')}
                 </span>
               </div>
 

@@ -6,7 +6,10 @@ from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import NotFoundError
 from app.models.course import Course
+from app.models.course_offered_season import CourseOfferedSeason
+from app.models.course_section import CourseSection
 from app.models.enrollment import StudentEnrollment
+from app.models.semester import Semester
 from app.models.enums import EnrollmentStatus, Grade, SemesterType
 from app.models.faculty_member import FacultyMember
 from app.models.professor import Professor
@@ -49,7 +52,9 @@ async def get_professor_courses(
     """Get courses taught by a professor, optionally filtered by semester."""
     query = select(Course).where(Course.instructor_id == professor_id)
     if semester:
-        query = query.where(Course.semester_offered == semester.value)
+        query = query.where(
+            Course.offered_seasons.any(CourseOfferedSeason.season == semester.value)
+        )
     result = await db.execute(query)
     return list(result.scalars().all())
 
@@ -63,8 +68,12 @@ async def get_course_students(
     enrollments = await db.execute(
         select(StudentEnrollment)
         .options(selectinload(StudentEnrollment.student))
-        .where(StudentEnrollment.course_id == course_id)
-        .where(StudentEnrollment.semester == semester.value)
+        .where(
+            StudentEnrollment.section.has(
+                (CourseSection.course_id == course_id)
+                & CourseSection.semester.has(Semester.name == semester.value)
+            )
+        )
     )
     enrollments = list(enrollments.scalars().all())
 
@@ -147,8 +156,12 @@ async def get_professor_schedule(
     for course in courses:
         course_schedules = await db.execute(
             select(Schedule)
-            .where(Schedule.course_id == course.id)
-            .where(Schedule.semester == semester.value)
+            .where(
+                Schedule.section.has(
+                    (CourseSection.course_id == course.id)
+                    & CourseSection.semester.has(Semester.name == semester.value)
+                )
+            )
         )
         for sched in course_schedules.scalars():
             schedules.append({

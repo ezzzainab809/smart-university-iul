@@ -7,7 +7,7 @@ class CourseCreate(BaseModel):
     description: str | None = None
     credits: int
     department_id: int
-    semester_offered: str | None = None
+    offered_seasons: list[str] | None = None  # e.g. ["Fall", "Spring"]
 
 
 class CourseUpdate(BaseModel):
@@ -16,7 +16,7 @@ class CourseUpdate(BaseModel):
     description: str | None = None
     credits: int | None = None
     department_id: int | None = None
-    semester_offered: str | None = None
+    offered_seasons: list[str] | None = None
     is_active: bool | None = None
 
 
@@ -38,7 +38,7 @@ class CourseRead(BaseModel):
     credits: int
     department_id: int
     department_name: str | None = None
-    semester_offered: str | None = None
+    offered_seasons: list[str] = []
     is_active: bool
     prerequisites: list[PrerequisiteRead] = []
 

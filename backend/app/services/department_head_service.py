@@ -139,7 +139,7 @@ async def get_department_courses(
             "code": c.code,
             "name": c.name,
             "credits": c.credits,
-            "semester_offered": c.semester_offered,
+            "offered_seasons": [s.season for s in (c.offered_seasons or [])],
             "instructor": (
                 f"{c.instructor.first_name} {c.instructor.last_name}"
                 if c.instructor

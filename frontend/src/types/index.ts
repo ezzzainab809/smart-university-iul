@@ -181,7 +181,7 @@ export interface ProfessorCourse {
   name: string
   description: string | null
   credits: number
-  semester_offered: SemesterType
+  offered_seasons: SemesterType[]
   is_active: boolean
 }
 
@@ -255,7 +255,7 @@ export interface AdminCourse {
   credits: number
   department_id: number
   department_name: string | null
-  semester_offered: string | null
+  offered_seasons: string[]
   is_active: boolean
   prerequisites: Prerequisite[]
 }
@@ -558,7 +558,7 @@ export interface CoursePayload {
   description?: string
   credits: number
   department_id: number
-  semester_offered?: string
+  offered_seasons?: string[]
 }
 
 export interface SchedulePayload {
@@ -590,4 +590,173 @@ export interface FAQPayload {
   question: string
   answer: string
   category: string
+}
+
+// ─── Registration ────────────────────────────────────────────────────────────
+export interface CurrentSemester {
+  id: number
+  name: string
+  type: string
+  year: number
+  start_date: string
+  end_date: string
+  registration_opens_at: string
+  registration_closes_at: string
+  add_drop_closes_at: string
+  is_current: boolean
+  registration_open_now: boolean
+  student_year_of_study: number | null
+}
+
+export interface RegistrationSection {
+  id: number
+  course_id: number
+  section_code: string
+  semester_id: number
+  instructor_id: number | null
+  instructor_name: string | null
+  capacity: number
+  enrolled_count: number
+  seats_left: number
+}
+
+export interface EligibleCourse {
+  course_id: number
+  code: string
+  name: string
+  credits: number
+  description: string | null
+  course_year: number | null
+  sections: RegistrationSection[]
+}
+
+export interface CartValidationResult {
+  ok: boolean
+  errors: string[]
+  warnings: string[]
+  total_credits: number
+}
+
+export interface RegistrationResultItem {
+  enrollment_id: number
+  section_id: number
+  course_code: string
+  course_name: string
+  credits: number
+}
+
+export interface RegistrationResult {
+  enrolled: RegistrationResultItem[]
+  total_credits: number
+}
+
+// Admin
+
+export interface AdminSemester {
+  id: number
+  name: string
+  type: string
+  year: number
+  start_date: string
+  end_date: string
+  registration_opens_at: string
+  registration_closes_at: string
+  add_drop_closes_at: string
+  is_current: boolean
+}
+
+export interface SemesterPayload {
+  name: string
+  type: string
+  year: number
+  start_date: string
+  end_date: string
+  registration_opens_at: string
+  registration_closes_at: string
+  add_drop_closes_at: string
+  is_current?: boolean
+}
+
+export interface SemesterUpdatePayload {
+  name?: string
+  type?: string
+  year?: number
+  start_date?: string
+  end_date?: string
+  registration_opens_at?: string
+  registration_closes_at?: string
+  add_drop_closes_at?: string
+  is_current?: boolean
+}
+
+export interface OpenSemesterResult {
+  semester_id: number
+  sections_created: number
+  courses_skipped: number
+  courses_without_season: number
+}
+
+export interface AdminCourseSection {
+  id: number
+  course_id: number
+  course_code: string | null
+  course_name: string | null
+  semester_id: number
+  semester_name: string | null
+  section_code: string
+  instructor_id: number | null
+  instructor_name: string | null
+  capacity: number
+  enrolled_count: number
+  seats_left: number
+}
+
+export interface CourseSectionPayload {
+  course_id: number
+  semester_id: number
+  section_code: string
+  instructor_id?: number | null
+  capacity?: number
+}
+
+export interface CourseSectionUpdatePayload {
+  section_code?: string
+  instructor_id?: number | null
+  capacity?: number
+}
+
+// ─── Section wizard (Step 6b) ───────────────────────────────────────────────
+
+export interface SectionScheduleEntry {
+  id?: number | null
+  day_of_week: string
+  start_time: string
+  end_time: string
+  room?: string | null
+  building?: string | null
+}
+
+export interface SectionWithSchedules {
+  section: AdminCourseSection
+  schedules: SectionScheduleEntry[]
+}
+
+export interface SectionWithSchedulesPayload {
+  instructor_id?: number | null
+  capacity?: number
+  section_code?: string
+  schedules: SectionScheduleEntry[]
+}
+
+export interface SectionConflict {
+  other_section_id: number
+  other_course_code: string | null
+  other_course_name: string | null
+  other_section_code: string
+  shared_year: number
+  day_of_week: string
+  start_time: string
+  end_time: string
+  other_start_time: string
+  other_end_time: string
 }

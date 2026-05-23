@@ -52,6 +52,7 @@ class EnrollmentRead(BaseModel):
     course_name: str | None = None
     credits: int | None = None
     semester: str
+    section_id: int | None = None
     grade: str | None = None
     status: str
 
@@ -65,6 +66,7 @@ class TranscriptCourseRead(BaseModel):
     course_name: str | None = None
     credits: int | None = None
     semester: str
+    section_id: int | None = None
     partial_grade: float | None = None
     final_grade: float | None = None
     total_grade: float | None = None

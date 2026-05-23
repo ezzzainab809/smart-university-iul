@@ -93,9 +93,9 @@ export const mockProfessorProfile: ProfessorProfile = {
 }
 
 export const mockProfessorCourses: ProfessorCourse[] = [
-  { id: 5, code: 'CCE301', name: 'Digital Signal Processing', description: 'Theory and applications of DSP.', credits: 3, semester_offered: 'Spring', is_active: true },
-  { id: 11, code: 'CCE402', name: 'Wireless Communications', description: 'Wireless channel models and modulation.', credits: 3, semester_offered: 'Spring', is_active: true },
-  { id: 6, code: 'CCE302', name: 'Computer Networks', description: 'Fundamentals of computer networking.', credits: 3, semester_offered: 'Fall', is_active: true },
+  { id: 5, code: 'CCE301', name: 'Digital Signal Processing', description: 'Theory and applications of DSP.', credits: 3, offered_seasons: ['Spring'], is_active: true },
+  { id: 11, code: 'CCE402', name: 'Wireless Communications', description: 'Wireless channel models and modulation.', credits: 3, offered_seasons: ['Spring'], is_active: true },
+  { id: 6, code: 'CCE302', name: 'Computer Networks', description: 'Fundamentals of computer networking.', credits: 3, offered_seasons: ['Fall'], is_active: true },
 ]
 
 export const mockCourseStudents: CourseStudent[] = [
@@ -141,14 +141,14 @@ export const mockDepartments: Department[] = [
 ]
 
 export const mockAllCourses: AdminCourse[] = [
-  { id: 1, code: 'CCE101', name: 'Introduction to Programming', description: 'Fundamentals of programming using Python.', credits: 3, department_id: 1, department_name: 'CCE', semester_offered: 'Fall', is_active: true, prerequisites: [] },
-  { id: 2, code: 'CCE102', name: 'Circuit Analysis', description: 'Basic electrical circuit analysis.', credits: 3, department_id: 1, department_name: 'CCE', semester_offered: 'Fall', is_active: true, prerequisites: [] },
-  { id: 3, code: 'CCE201', name: 'Data Structures', description: 'Study of fundamental data structures and algorithms.', credits: 3, department_id: 1, department_name: 'CCE', semester_offered: 'Spring', is_active: true, prerequisites: [{ id: 1, course_id: 3, prerequisite_course_id: 1, prerequisite_code: 'CCE101', prerequisite_name: 'Introduction to Programming' }] },
-  { id: 4, code: 'CCE202', name: 'Algorithms', description: 'Design and analysis of algorithms.', credits: 3, department_id: 1, department_name: 'CCE', semester_offered: 'Spring', is_active: true, prerequisites: [{ id: 2, course_id: 4, prerequisite_course_id: 3, prerequisite_code: 'CCE201', prerequisite_name: 'Data Structures' }] },
-  { id: 5, code: 'CCE301', name: 'Digital Signal Processing', description: 'Theory and applications of DSP.', credits: 3, department_id: 1, department_name: 'CCE', semester_offered: 'Spring', is_active: true, prerequisites: [] },
-  { id: 6, code: 'CCE302', name: 'Computer Networks', description: 'Fundamentals of computer networking.', credits: 3, department_id: 1, department_name: 'CCE', semester_offered: 'Both', is_active: true, prerequisites: [] },
-  { id: 7, code: 'CCE303', name: 'Embedded Systems', description: 'Design and programming of embedded systems.', credits: 3, department_id: 1, department_name: 'CCE', semester_offered: 'Spring', is_active: true, prerequisites: [] },
-  { id: 8, code: 'CCE490', name: 'Final Year Project', description: 'Capstone research and development project.', credits: 6, department_id: 1, department_name: 'CCE', semester_offered: 'Both', is_active: true, prerequisites: [] },
+  { id: 1, code: 'CCE101', name: 'Introduction to Programming', description: 'Fundamentals of programming using Python.', credits: 3, department_id: 1, department_name: 'CCE', offered_seasons: ['Fall'], is_active: true, prerequisites: [] },
+  { id: 2, code: 'CCE102', name: 'Circuit Analysis', description: 'Basic electrical circuit analysis.', credits: 3, department_id: 1, department_name: 'CCE', offered_seasons: ['Fall'], is_active: true, prerequisites: [] },
+  { id: 3, code: 'CCE201', name: 'Data Structures', description: 'Study of fundamental data structures and algorithms.', credits: 3, department_id: 1, department_name: 'CCE', offered_seasons: ['Spring'], is_active: true, prerequisites: [{ id: 1, course_id: 3, prerequisite_course_id: 1, prerequisite_code: 'CCE101', prerequisite_name: 'Introduction to Programming' }] },
+  { id: 4, code: 'CCE202', name: 'Algorithms', description: 'Design and analysis of algorithms.', credits: 3, department_id: 1, department_name: 'CCE', offered_seasons: ['Spring'], is_active: true, prerequisites: [{ id: 2, course_id: 4, prerequisite_course_id: 3, prerequisite_code: 'CCE201', prerequisite_name: 'Data Structures' }] },
+  { id: 5, code: 'CCE301', name: 'Digital Signal Processing', description: 'Theory and applications of DSP.', credits: 3, department_id: 1, department_name: 'CCE', offered_seasons: ['Spring'], is_active: true, prerequisites: [] },
+  { id: 6, code: 'CCE302', name: 'Computer Networks', description: 'Fundamentals of computer networking.', credits: 3, department_id: 1, department_name: 'CCE', offered_seasons: ['Fall', 'Spring'], is_active: true, prerequisites: [] },
+  { id: 7, code: 'CCE303', name: 'Embedded Systems', description: 'Design and programming of embedded systems.', credits: 3, department_id: 1, department_name: 'CCE', offered_seasons: ['Spring'], is_active: true, prerequisites: [] },
+  { id: 8, code: 'CCE490', name: 'Final Year Project', description: 'Capstone research and development project.', credits: 6, department_id: 1, department_name: 'CCE', offered_seasons: ['Fall', 'Spring'], is_active: true, prerequisites: [] },
 ]
 
 export const mockAllSchedules: AdminSchedule[] = [
