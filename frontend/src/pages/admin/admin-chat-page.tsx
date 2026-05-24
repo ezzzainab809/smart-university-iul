@@ -7,10 +7,12 @@ import {
   Pause, Play, Square,
 } from 'lucide-react'
 import { sendAdminChat, type AdminChatMessage } from '@/api/admin-chat'
+import client from '@/api/client'
 
 const STORAGE_KEY = 'admin-chat-history'
 const VOICE_MODE_KEY = 'admin-chat-voice-mode'
-const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window
+// Read-aloud uses backend OpenAI TTS (natural voice); needs only a browser to play audio.
+const ttsSupported = typeof window !== 'undefined'
 
 // ── Browser Speech Recognition (voice in) ───────────────────────────────────
 interface SpeechRecognitionEvent extends Event {
@@ -106,39 +108,60 @@ export default function AdminChatPage() {
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null)
   const [isPaused, setIsPaused] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
-
-  const speakText = useCallback((text: string, index: number) => {
-    if (!ttsSupported) return
-    const clean = text.replace(/\*\*(.*?)\*\*/g, '$1').replace(/\n+/g, ' ').trim()
-    window.speechSynthesis.cancel()
-    setIsPaused(false)
-    setSpeakingIndex(index)
-    const utter = new SpeechSynthesisUtterance(clean)
-    utter.lang = 'en-US'
-    utter.onend = () => { setSpeakingIndex(null); setIsPaused(false) }
-    utter.onerror = () => { setSpeakingIndex(null); setIsPaused(false) }
-    utter.onpause = () => setIsPaused(true)
-    utter.onresume = () => setIsPaused(false)
-    window.speechSynthesis.speak(utter)
-  }, [])
-
-  const pauseSpeech = useCallback(() => {
-    if (!ttsSupported || speakingIndex === null) return
-    window.speechSynthesis.pause()
-    setIsPaused(true)
-  }, [speakingIndex])
-
-  const resumeSpeech = useCallback(() => {
-    if (!ttsSupported || !isPaused) return
-    window.speechSynthesis.resume()
-    setIsPaused(false)
-  }, [isPaused])
+  const audioRef = useRef<HTMLAudioElement | null>(null)
 
   const stopSpeech = useCallback(() => {
-    if (!ttsSupported) return
-    window.speechSynthesis.cancel()
+    const a = audioRef.current
+    if (a) {
+      a.pause()
+      if (a.src) URL.revokeObjectURL(a.src)
+      audioRef.current = null
+    }
     setSpeakingIndex(null)
     setIsPaused(false)
+  }, [])
+
+  const speakText = useCallback((text: string, index: number) => {
+    stopSpeech()
+    setSpeakingIndex(index)
+    setIsPaused(false)
+    // Fetch MP3 from backend TTS (applies configured voice/model) and play it.
+    client
+      .post('/api/voice/tts', { text }, { responseType: 'blob' })
+      .then((res) => {
+        const url = URL.createObjectURL(res.data as Blob)
+        const audio = new Audio(url)
+        audioRef.current = audio
+        const done = () => {
+          URL.revokeObjectURL(url)
+          if (audioRef.current === audio) audioRef.current = null
+          setSpeakingIndex(null)
+          setIsPaused(false)
+        }
+        audio.onended = done
+        audio.onerror = done
+        void audio.play()
+      })
+      .catch(() => {
+        setSpeakingIndex(null)
+        setIsPaused(false)
+      })
+  }, [stopSpeech])
+
+  const pauseSpeech = useCallback(() => {
+    const a = audioRef.current
+    if (a && !a.paused) {
+      a.pause()
+      setIsPaused(true)
+    }
+  }, [])
+
+  const resumeSpeech = useCallback(() => {
+    const a = audioRef.current
+    if (a && a.paused) {
+      void a.play()
+      setIsPaused(false)
+    }
   }, [])
 
   useEffect(() => {
@@ -147,7 +170,9 @@ export default function AdminChatPage() {
   }, [messages])
 
   // Cancel any speech when navigating away
-  useEffect(() => () => { if (ttsSupported) window.speechSynthesis.cancel() }, [])
+  useEffect(() => () => {
+    if (audioRef.current) audioRef.current.pause()
+  }, [])
 
   const handleSpeechResult = useCallback((text: string) => {
     setInput((prev) => (prev ? prev + ' ' + text : text))
@@ -159,7 +184,7 @@ export default function AdminChatPage() {
     setVoiceMode((v) => {
       const next = !v
       try { localStorage.setItem(VOICE_MODE_KEY, next ? '1' : '0') } catch { /* ignore */ }
-      if (!next && ttsSupported) window.speechSynthesis.cancel()
+      if (!next) stopSpeech()
       return next
     })
   }
@@ -198,7 +223,7 @@ export default function AdminChatPage() {
   const clearChat = () => {
     setMessages([])
     localStorage.removeItem(STORAGE_KEY)
-    if (ttsSupported) window.speechSynthesis.cancel()
+    stopSpeech()
   }
 
   return (

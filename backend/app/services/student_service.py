@@ -1,5 +1,6 @@
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import lazyload
 
 from app.core.exceptions import NotFoundError
 from app.models.course import Course
@@ -63,31 +64,40 @@ async def get_enrolled_courses(
 
 
 async def calculate_gpa(db: AsyncSession, student_id: int) -> dict:
+    # lazyload(course): the default joined Course load cascades into the
+    # professor/prerequisite graph. GPA only needs credits, fetched below.
     enrollments = await db.execute(
         select(StudentEnrollment)
         .where(StudentEnrollment.student_id == student_id)
         .where(StudentEnrollment.status == "completed")
         .where(StudentEnrollment.grade != None)
+        .options(lazyload(StudentEnrollment.course))
     )
     enrollments = list(enrollments.unique().scalars().all())
+
+    # One columns-only query for credits (no entity load -> no relationship cascade).
+    course_ids = {e.course_id for e in enrollments}
+    credits_map: dict[int, int] = {}
+    if course_ids:
+        rows = await db.execute(
+            select(Course.id, Course.credits).where(Course.id.in_(course_ids))
+        )
+        credits_map = {cid: cr for cid, cr in rows.all()}
 
     total_points = 0.0
     total_credits = 0
     total_credits_attempted = 0
 
     for enrollment in enrollments:
-        course = await db.execute(
-            select(Course).where(Course.id == enrollment.course_id)
-        )
-        course = course.unique().scalar_one_or_none()
-        if not course:
+        credits = credits_map.get(enrollment.course_id)
+        if credits is None:
             continue
 
         grade_point = GRADE_POINTS.get(enrollment.grade, 0.0)
-        total_points += grade_point * course.credits
-        total_credits_attempted += course.credits
+        total_points += grade_point * credits
+        total_credits_attempted += credits
         if enrollment.grade != "F":
-            total_credits += course.credits
+            total_credits += credits
 
     gpa = total_points / total_credits_attempted if total_credits_attempted > 0 else 0.0
 
@@ -177,76 +187,100 @@ async def get_student_transcript(db: AsyncSession, student_id: int) -> dict:
 
 
 async def get_degree_progress(db: AsyncSession, student_id: int) -> dict:
-    student = await db.execute(select(Student).where(Student.id == student_id))
-    student = student.unique().scalar_one_or_none()
-    if not student or not student.degree_plan_id:
+    # Columns-only throughout: avoids the joined Course/DegreePlan loads that
+    # cascade into the professor/department/prerequisite graph (was ~90s).
+    degree_plan_id = (
+        await db.execute(
+            select(Student.degree_plan_id).where(Student.id == student_id)
+        )
+    ).scalar_one_or_none()
+    if not degree_plan_id:
         raise NotFoundError("No degree plan assigned")
 
-    plan = await db.execute(
-        select(DegreePlan).where(DegreePlan.id == student.degree_plan_id)
-    )
-    plan = plan.unique().scalar_one_or_none()
-    if not plan:
-        raise NotFoundError("Degree plan not found")
-
-    plan_courses = await db.execute(
-        select(DegreePlanCourse).where(
-            DegreePlanCourse.degree_plan_id == plan.id
+    plan_row = (
+        await db.execute(
+            select(DegreePlan.name, DegreePlan.total_credits_required).where(
+                DegreePlan.id == degree_plan_id
+            )
         )
-    )
-    plan_courses = list(plan_courses.unique().scalars().all())
+    ).first()
+    if not plan_row:
+        raise NotFoundError("Degree plan not found")
+    plan_name, total_credits_required = plan_row
 
-    completed_enrollments = await db.execute(
-        select(StudentEnrollment)
-        .where(StudentEnrollment.student_id == student_id)
-        .where(StudentEnrollment.status == "completed")
-        .where(StudentEnrollment.grade != "F")
-    )
-    completed_ids = {e.course_id for e in completed_enrollments.unique().scalars().all()}
+    plan_courses = (
+        await db.execute(
+            select(DegreePlanCourse.course_id, DegreePlanCourse.is_elective).where(
+                DegreePlanCourse.degree_plan_id == degree_plan_id
+            )
+        )
+    ).all()
 
-    active_enrollments = await db.execute(
-        select(StudentEnrollment)
-        .where(StudentEnrollment.student_id == student_id)
-        .where(StudentEnrollment.status == "enrolled")
+    completed_ids = set(
+        (
+            await db.execute(
+                select(StudentEnrollment.course_id)
+                .where(StudentEnrollment.student_id == student_id)
+                .where(StudentEnrollment.status == "completed")
+                .where(StudentEnrollment.grade != "F")
+            )
+        ).scalars().all()
     )
-    in_progress_ids = {e.course_id for e in active_enrollments.unique().scalars().all()}
+
+    in_progress_ids = set(
+        (
+            await db.execute(
+                select(StudentEnrollment.course_id)
+                .where(StudentEnrollment.student_id == student_id)
+                .where(StudentEnrollment.status == "enrolled")
+            )
+        ).scalars().all()
+    )
+
+    plan_course_ids = [pc_id for pc_id, _ in plan_courses]
+    course_map: dict[int, tuple] = {}
+    if plan_course_ids:
+        rows = await db.execute(
+            select(Course.id, Course.code, Course.name, Course.credits).where(
+                Course.id.in_(plan_course_ids)
+            )
+        )
+        course_map = {r[0]: r for r in rows.all()}
 
     credits_completed = 0
     credits_in_progress = 0
     in_progress = []
     remaining = []
 
-    for pc in plan_courses:
-        course = await db.execute(select(Course).where(Course.id == pc.course_id))
-        course = course.unique().scalar_one_or_none()
-        if not course:
+    for pc_id, is_elective in plan_courses:
+        row = course_map.get(pc_id)
+        if not row:
             continue
-
+        cid, code, name, credits = row
         course_info = {
-            "course_id": course.id,
-            "course_code": course.code,
-            "course_name": course.name,
-            "credits": course.credits,
-            "is_elective": pc.is_elective,
+            "course_id": cid,
+            "course_code": code,
+            "course_name": name,
+            "credits": credits,
+            "is_elective": is_elective,
         }
-
-        if pc.course_id in completed_ids:
-            credits_completed += course.credits
-        elif pc.course_id in in_progress_ids:
-            credits_in_progress += course.credits
+        if pc_id in completed_ids:
+            credits_completed += credits
+        elif pc_id in in_progress_ids:
+            credits_in_progress += credits
             in_progress.append(course_info)
         else:
             remaining.append(course_info)
 
     percentage = (
-        (credits_completed / plan.total_credits_required * 100)
-        if plan.total_credits_required > 0
+        (credits_completed / total_credits_required * 100)
+        if total_credits_required > 0
         else 0
     )
 
     return {
-        "degree_plan_name": plan.name,
-        "total_credits_required": plan.total_credits_required,
+        "degree_plan_name": plan_name,
+        "total_credits_required": total_credits_required,
         "credits_completed": credits_completed,
         "credits_in_progress": credits_in_progress,
         "completion_percentage": round(percentage, 1),

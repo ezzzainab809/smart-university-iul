@@ -25,13 +25,16 @@ class Department(Base):
     contact_phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
 
     # Relationships
-    courses = relationship("Course", back_populates="department", lazy="selectin")
-    students = relationship("Student", back_populates="department", lazy="selectin")
+    # lazy="select" on these collections: eager loading them turned every
+    # Department load into a cascade through the whole course/professor graph.
+    # Code that needs them eager-loads explicitly (selectinload).
+    courses = relationship("Course", back_populates="department", lazy="select")
+    students = relationship("Student", back_populates="department", lazy="select")
     degree_plans = relationship(
-        "DegreePlan", back_populates="department", lazy="selectin"
+        "DegreePlan", back_populates="department", lazy="select"
     )
     professors = relationship(
-        "Professor", back_populates="department", lazy="selectin"
+        "Professor", back_populates="department", lazy="select"
     )
     head = relationship(
         "DepartmentHead",

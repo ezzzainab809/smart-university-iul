@@ -20,8 +20,9 @@ class Faculty(Base):
     established_year: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
     # Relationships
-    departments = relationship("Department", back_populates="faculty", lazy="selectin")
-    deans = relationship("Dean", back_populates="faculty", lazy="selectin")
+    # lazy="select": eager loading these cascaded back through Department -> courses.
+    departments = relationship("Department", back_populates="faculty", lazy="select")
+    deans = relationship("Dean", back_populates="faculty", lazy="select")
 
     def __repr__(self) -> str:
         return f"<Faculty(id={self.id}, name={self.name!r}, code={self.code!r})>"

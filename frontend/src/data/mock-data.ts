@@ -47,7 +47,13 @@ export const mockDegreeProgress: DegreeProgress = {
   degree_plan_name: "CCE Bachelor's Degree Plan",
   total_credits_required: 160,
   credits_completed: 78,
+  credits_in_progress: 9,
   completion_percentage: 48.75,
+  in_progress_courses: [
+    { course_id: 5, course_code: 'CCE301', course_name: 'Digital Signal Processing', credits: 3, is_elective: false },
+    { course_id: 6, course_code: 'CCE302', course_name: 'Computer Networks', credits: 3, is_elective: false },
+    { course_id: 7, course_code: 'CCE303', course_name: 'Embedded Systems', credits: 3, is_elective: false },
+  ],
   remaining_courses: [
     { course_id: 10, course_code: 'CCE401', course_name: 'Computer Networks II', credits: 3, is_elective: false },
     { course_id: 11, course_code: 'CCE402', course_name: 'Wireless Communications', credits: 3, is_elective: false },

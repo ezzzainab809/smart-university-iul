@@ -9,6 +9,7 @@ import { SuggestionChips } from '@/components/chat/suggestion-chips'
 import { SessionSidebar } from '@/components/chat/session-sidebar'
 import { useChatSessions, useSendMessage, useDeleteSession } from '@/hooks/queries/use-chat-queries'
 import * as chatApi from '@/api/chat'
+import client from '@/api/client'
 import { Send, PanelLeftOpen, Mic, MicOff, Volume2, VolumeX, Languages } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { ChatMessage } from '@/types'
@@ -136,15 +137,39 @@ function truncate(text: string, max = 40) {
 }
 
 const VOICE_MODE_KEY = 'chat-voice-mode'
-const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window
+// Read-aloud and voice mode use the backend OpenAI TTS (natural voice from
+// TTS_VOICE), not the browser's robotic speechSynthesis. A module-level handle
+// lets us cancel the in-flight playback.
+const ttsSupported = typeof window !== 'undefined'
 
-function speakText(text: string, speechLang: string) {
-  if (!ttsSupported) return
-  const clean = text.replace(/\*\*(.*?)\*\*/g, '$1').replace(/\n+/g, ' ').trim()
-  window.speechSynthesis.cancel()
-  const utter = new SpeechSynthesisUtterance(clean)
-  utter.lang = speechLang
-  window.speechSynthesis.speak(utter)
+let currentAudio: HTMLAudioElement | null = null
+
+function stopSpeech() {
+  if (currentAudio) {
+    currentAudio.pause()
+    if (currentAudio.src) URL.revokeObjectURL(currentAudio.src)
+    currentAudio = null
+  }
+}
+
+function speakText(text: string) {
+  stopSpeech()
+  // Backend strips markdown and applies the configured voice/model.
+  client
+    .post('/api/voice/tts', { text }, { responseType: 'blob' })
+    .then((res) => {
+      const url = URL.createObjectURL(res.data as Blob)
+      const audio = new Audio(url)
+      currentAudio = audio
+      const done = () => {
+        URL.revokeObjectURL(url)
+        if (currentAudio === audio) currentAudio = null
+      }
+      audio.onended = done
+      audio.onerror = done
+      void audio.play()
+    })
+    .catch(() => { /* stay silent on failure rather than use the robotic voice */ })
 }
 
 export default function ChatPage() {
@@ -174,7 +199,7 @@ export default function ChatPage() {
   const setLanguage = (lang: Language) => {
     setLanguageState(lang)
     try { localStorage.setItem(LANGUAGE_KEY, lang) } catch { /* ignore */ }
-    if (ttsSupported) window.speechSynthesis.cancel()
+    stopSpeech()
   }
 
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -183,13 +208,13 @@ export default function ChatPage() {
     setVoiceMode((v) => {
       const next = !v
       try { localStorage.setItem(VOICE_MODE_KEY, next ? '1' : '0') } catch { /* ignore */ }
-      if (!next && ttsSupported) window.speechSynthesis.cancel()
+      if (!next) stopSpeech()
       return next
     })
   }
 
   useEffect(() => {
-    return () => { if (ttsSupported) window.speechSynthesis.cancel() }
+    return () => { stopSpeech() }
   }, [])
 
   const handleSpeechResult = useCallback((text: string) => {
@@ -265,7 +290,7 @@ export default function ChatPage() {
         created_at: new Date().toISOString(),
       }
       setMessages((prev) => [...prev, aiMsg])
-      if (voiceMode) speakText(data.response, langCfg.speechLang)
+      if (voiceMode) speakText(data.response)
     } catch {
       setMessages((prev) => [
         ...prev,

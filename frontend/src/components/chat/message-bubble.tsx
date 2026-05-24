@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Bot, User, Volume2, Square } from 'lucide-react'
+import { Bot, User, Volume2, Square, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { sanitize } from '@/lib/security'
+import client from '@/api/client'
 import type { ChatMessage } from '@/types'
 
 function renderContent(content: string) {
@@ -13,38 +14,54 @@ function renderContent(content: string) {
   return sanitize(html)
 }
 
-function stripMarkdown(text: string) {
-  return text.replace(/\*\*(.*?)\*\*/g, '$1').replace(/\n+/g, ' ').trim()
-}
-
-const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window
-
-export function MessageBubble({ message, speechLang = 'en-US' }: { message: ChatMessage; speechLang?: string }) {
+export function MessageBubble({ message }: { message: ChatMessage; speechLang?: string }) {
   const isUser = message.role === 'user'
-  const [speaking, setSpeaking] = useState(false)
+  // Read-aloud uses the backend OpenAI TTS (natural voice from TTS_VOICE), not
+  // the browser's robotic speechSynthesis.
+  const [status, setStatus] = useState<'idle' | 'loading' | 'playing'>('idle')
+  const audioRef = useRef<HTMLAudioElement | null>(null)
 
-  useEffect(() => {
-    return () => {
-      if (speaking) window.speechSynthesis.cancel()
+  const stop = () => {
+    const audio = audioRef.current
+    if (audio) {
+      audio.pause()
+      if (audio.src) URL.revokeObjectURL(audio.src)
+      audioRef.current = null
     }
-  }, [speaking])
+    setStatus('idle')
+  }
 
-  const toggleSpeak = () => {
-    if (!ttsSupported) return
-    if (speaking) {
-      window.speechSynthesis.cancel()
-      setSpeaking(false)
+  // Stop playback if the component unmounts.
+  useEffect(() => () => stop(), [])
+
+  const toggleSpeak = async () => {
+    if (status !== 'idle') {
+      stop()
       return
     }
-    window.speechSynthesis.cancel()
-    const utter = new SpeechSynthesisUtterance(stripMarkdown(message.content))
-    utter.lang = speechLang
-    utter.rate = 1
-    utter.pitch = 1
-    utter.onend = () => setSpeaking(false)
-    utter.onerror = () => setSpeaking(false)
-    window.speechSynthesis.speak(utter)
-    setSpeaking(true)
+    setStatus('loading')
+    try {
+      // Backend strips markdown and applies the configured voice/model.
+      const res = await client.post(
+        '/api/voice/tts',
+        { text: message.content },
+        { responseType: 'blob' },
+      )
+      const url = URL.createObjectURL(res.data as Blob)
+      const audio = new Audio(url)
+      audioRef.current = audio
+      const cleanup = () => {
+        URL.revokeObjectURL(url)
+        audioRef.current = null
+        setStatus('idle')
+      }
+      audio.onended = cleanup
+      audio.onerror = cleanup
+      await audio.play()
+      setStatus('playing')
+    } catch {
+      stop()
+    }
   }
 
   return (
@@ -64,18 +81,21 @@ export function MessageBubble({ message, speechLang = 'en-US' }: { message: Chat
           )}
           dangerouslySetInnerHTML={{ __html: renderContent(message.content) }}
         />
-        {!isUser && ttsSupported && message.id !== 'welcome' && (
+        {!isUser && message.id !== 'welcome' && (
           <button
             onClick={toggleSpeak}
+            disabled={status === 'loading'}
             className={cn(
               'flex items-center gap-1 text-xs px-2 py-1 rounded-md transition-colors',
-              speaking
+              status === 'playing'
                 ? 'text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30'
                 : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             )}
-            title={speaking ? 'Stop reading' : 'Read aloud'}
+            title={status === 'playing' ? 'Stop reading' : 'Read aloud'}
           >
-            {speaking ? (
+            {status === 'loading' ? (
+              <><Loader2 className="size-3 animate-spin" /> Loading</>
+            ) : status === 'playing' ? (
               <><Square className="size-3 fill-current" /> Stop</>
             ) : (
               <><Volume2 className="size-3" /> Listen</>

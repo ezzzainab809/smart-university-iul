@@ -3,6 +3,7 @@ from datetime import date, datetime
 
 from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload, lazyload, selectinload
 
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.models.announcement import Announcement
@@ -65,6 +66,23 @@ async def delete_department(db: AsyncSession, department_id: int) -> None:
 # --- Courses ---
 
 
+# CourseRead (list) only serializes Course columns + prerequisite rows. Skip the
+# instructor and the nested prerequisite courses entirely.
+_COURSE_LIST_OPTIONS = (
+    lazyload(Course.instructor),
+    selectinload(Course.prerequisites).options(
+        lazyload(Prerequisite.course),
+        lazyload(Prerequisite.prerequisite_course),
+    ),
+)
+
+# Course detail also feeds the chat get_course_details tool, which reads the
+# instructor name and prerequisite codes. instructor is a joined many-to-one
+# (cheap now that the professor<->courses cycle is broken); load the
+# prerequisite list (each row's prerequisite_course is joined by default).
+_COURSE_DETAIL_OPTIONS = (selectinload(Course.prerequisites),)
+
+
 async def get_all_courses(
     db: AsyncSession,
     department_id: int | None = None,
@@ -72,7 +90,7 @@ async def get_all_courses(
     skip: int = 0,
     limit: int = 50,
 ) -> list[Course]:
-    query = select(Course).where(Course.is_active == True)
+    query = select(Course).where(Course.is_active == True).options(*_COURSE_LIST_OPTIONS)
     if department_id:
         query = query.where(Course.department_id == department_id)
     if semester:
@@ -83,7 +101,9 @@ async def get_all_courses(
 
 
 async def get_course(db: AsyncSession, course_id: int) -> Course:
-    result = await db.execute(select(Course).where(Course.id == course_id))
+    result = await db.execute(
+        select(Course).where(Course.id == course_id).options(*_COURSE_DETAIL_OPTIONS)
+    )
     course = result.unique().scalar_one_or_none()
     if not course:
         raise NotFoundError("Course not found")
@@ -141,7 +161,9 @@ async def get_schedules(
     skip: int = 0,
     limit: int = 50,
 ) -> list[Schedule]:
-    query = select(Schedule)
+    # ScheduleRead uses only Schedule's own columns; don't drag in the joined
+    # Course (which cascades into the professor/prerequisite graph).
+    query = select(Schedule).options(lazyload(Schedule.course))
     if course_id:
         query = query.where(Schedule.course_id == course_id)
     if semester:
@@ -152,7 +174,11 @@ async def get_schedules(
 
 
 async def get_schedule(db: AsyncSession, schedule_id: int) -> Schedule:
-    result = await db.execute(select(Schedule).where(Schedule.id == schedule_id))
+    result = await db.execute(
+        select(Schedule)
+        .where(Schedule.id == schedule_id)
+        .options(lazyload(Schedule.course))
+    )
     schedule = result.unique().scalar_one_or_none()
     if not schedule:
         raise NotFoundError("Schedule not found")
@@ -250,12 +276,18 @@ def _fill_student_scope(student: Student, scope: AnnouncementScope) -> None:
     scope.year = max(1, min(7, date.today().year - student.enrollment_year + 1))
 
 
-def _fill_professor_scope(prof: Professor, scope: AnnouncementScope) -> None:
+async def _fill_professor_scope(
+    db: AsyncSession, prof: Professor, scope: AnnouncementScope
+) -> None:
     if prof.department_id:
         scope.department_ids = [prof.department_id]
     if prof.department and prof.department.faculty_id:
         scope.faculty_ids = [prof.department.faculty_id]
-    scope.course_ids = [c.id for c in (prof.courses_teaching or [])]
+    # courses_teaching is lazy now; query the ids directly (avoids async lazy-load).
+    result = await db.execute(
+        select(Course.id).where(Course.instructor_id == prof.id)
+    )
+    scope.course_ids = list(result.scalars().all())
 
 
 def _fill_department_head_scope(dh: DepartmentHead, scope: AnnouncementScope) -> None:
@@ -288,7 +320,7 @@ async def build_announcement_scope_for_user(
         return scope
 
     if active_role == "professor" and fm.professor_profile is not None:
-        _fill_professor_scope(fm.professor_profile, scope)
+        await _fill_professor_scope(db, fm.professor_profile, scope)
     elif active_role == "department_head" and fm.department_head_profile is not None:
         _fill_department_head_scope(fm.department_head_profile, scope)
     elif active_role == "dean" and fm.dean_profile is not None:

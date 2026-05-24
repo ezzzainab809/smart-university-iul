@@ -3,6 +3,7 @@ import logging
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.models.course import Course
 from app.models.department import Department
@@ -205,7 +206,9 @@ class FunctionExecutor:
         course = None
         if "course_code" in args and args["course_code"]:
             result = await self.db.execute(
-                select(Course).where(Course.code == args["course_code"])
+                select(Course)
+                .where(Course.code == args["course_code"])
+                .options(selectinload(Course.prerequisites))
             )
             course = result.unique().scalar_one_or_none()
         elif "course_id" in args and args["course_id"]:

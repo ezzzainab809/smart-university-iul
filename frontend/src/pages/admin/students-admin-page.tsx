@@ -221,7 +221,7 @@ export default function StudentsAdminPage() {
         const payload: StudentUpdatePayload = {
           first_name: form.first_name,
           last_name: form.last_name,
-          student_number: form.student_number,
+          student_number: form.student_number ?? undefined,
           enrollment_year: form.enrollment_year,
           department_id: form.department_id,
           degree_plan_id: form.degree_plan_id,

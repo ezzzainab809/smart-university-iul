@@ -36,8 +36,9 @@ class Professor(Base):
         "FacultyMember", back_populates="professor_profile", lazy="joined"
     )
     department = relationship("Department", back_populates="professors", lazy="selectin")
+    # lazy="select": eager load here created a Course<->Professor cascade cycle.
     courses_teaching = relationship(
-        "Course", back_populates="instructor", lazy="selectin"
+        "Course", back_populates="instructor", lazy="select"
     )
 
     # ── Hybrid proxies onto FacultyMember (read-only convenience) ─────────────

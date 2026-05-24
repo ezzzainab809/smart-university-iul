@@ -20,8 +20,9 @@ class DegreePlan(Base):
     department = relationship(
         "Department", back_populates="degree_plans", lazy="joined"
     )
+    # lazy="select": eager load cascaded into DegreePlanCourse -> Course graph.
     courses = relationship(
-        "DegreePlanCourse", back_populates="degree_plan", lazy="selectin"
+        "DegreePlanCourse", back_populates="degree_plan", lazy="select"
     )
 
 

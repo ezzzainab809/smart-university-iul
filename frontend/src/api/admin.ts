@@ -38,13 +38,13 @@ export const getCourses = async (): Promise<AdminCourse[]> => {
 }
 
 export const createCourse = async (payload: CoursePayload): Promise<AdminCourse> => {
-  if (USE_MOCK) { await delay(); return { id: Date.now(), ...payload, is_active: true, prerequisites: [], department_name: 'CCE' } }
+  if (USE_MOCK) { await delay(); return { id: Date.now(), ...payload, description: payload.description ?? null, semester_offered: payload.semester_offered ?? null, is_active: true, prerequisites: [], department_name: 'CCE' } }
   const { data } = await client.post<AdminCourse>('/api/courses/', payload)
   return data
 }
 
 export const updateCourse = async (id: number, payload: CoursePayload): Promise<AdminCourse> => {
-  if (USE_MOCK) { await delay(); return { id, ...payload, is_active: true, prerequisites: [], department_name: 'CCE' } }
+  if (USE_MOCK) { await delay(); return { id, ...payload, description: payload.description ?? null, semester_offered: payload.semester_offered ?? null, is_active: true, prerequisites: [], department_name: 'CCE' } }
   const { data } = await client.put<AdminCourse>(`/api/courses/${id}`, payload)
   return data
 }
@@ -63,13 +63,13 @@ export const getSchedules = async (): Promise<AdminSchedule[]> => {
 }
 
 export const createSchedule = async (payload: SchedulePayload): Promise<AdminSchedule> => {
-  if (USE_MOCK) { await delay(); return { id: Date.now(), course_code: '', course_name: '', ...payload } }
+  if (USE_MOCK) { await delay(); return { id: Date.now(), course_code: '', course_name: '', ...payload, instructor_name: payload.instructor_name ?? null, room: payload.room ?? null, building: payload.building ?? null } }
   const { data } = await client.post<AdminSchedule>('/api/schedules/', payload)
   return data
 }
 
 export const updateSchedule = async (id: number, payload: SchedulePayload): Promise<AdminSchedule> => {
-  if (USE_MOCK) { await delay(); return { id, course_code: '', course_name: '', ...payload } }
+  if (USE_MOCK) { await delay(); return { id, course_code: '', course_name: '', ...payload, instructor_name: payload.instructor_name ?? null, room: payload.room ?? null, building: payload.building ?? null } }
   const { data } = await client.put<AdminSchedule>(`/api/schedules/${id}`, payload)
   return data
 }
@@ -88,13 +88,13 @@ export const getAnnouncements = async (): Promise<Announcement[]> => {
 }
 
 export const createAnnouncement = async (payload: AnnouncementPayload): Promise<Announcement> => {
-  if (USE_MOCK) { await delay(); return { id: Date.now(), ...payload, is_active: true, created_at: new Date().toISOString(), expires_at: payload.expires_at } }
+  if (USE_MOCK) { await delay(); return { id: Date.now(), ...payload, is_active: true, created_at: new Date().toISOString(), expires_at: payload.expires_at, created_by_user_id: null } }
   const { data } = await client.post<Announcement>('/api/announcements/', payload)
   return data
 }
 
 export const updateAnnouncement = async (id: number, payload: AnnouncementPayload): Promise<Announcement> => {
-  if (USE_MOCK) { await delay(); return { id, ...payload, is_active: payload.is_active ?? true, created_at: new Date().toISOString(), expires_at: payload.expires_at } }
+  if (USE_MOCK) { await delay(); return { id, ...payload, is_active: payload.is_active ?? true, created_at: new Date().toISOString(), expires_at: payload.expires_at, created_by_user_id: null } }
   const { data } = await client.put<Announcement>(`/api/announcements/${id}`, payload)
   return data
 }

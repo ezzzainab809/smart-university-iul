@@ -78,7 +78,6 @@ const NAV = [
 
 function NotificationsPanel({ onClose, onSeenChange }: { onClose: () => void; onSeenChange: () => void }) {
   const { data: announcements = [] } = useAnnouncements()
-  const { data: profile } = useProfile()
   const panelRef = useRef<HTMLDivElement>(null)
   const [seenLocal, setSeenLocal] = useState<number[]>(getSeenIds)
 
@@ -464,7 +463,6 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
 function MobileBellButton() {
   const { data: announcements = [] } = useAnnouncements()
-  const { data: profile } = useProfile()
   const [showNotifications, setShowNotifications] = useState(false)
   const [seenVersion, setSeenVersion] = useState(0)
 
