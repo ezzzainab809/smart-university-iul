@@ -14,7 +14,7 @@ import {
   ClipboardList, LogOut, Menu, Mail,
   Hash, Building2, X, ArrowRight, Bell,
   AlertTriangle, Info, AlertCircle, Clock, CheckCircle2, Circle,
-  GraduationCap, ListPlus, Wallet,
+  GraduationCap, ListPlus, Wallet, UserCheck, FileText,
 } from 'lucide-react'
 
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000
@@ -75,6 +75,8 @@ const NAV = [
   { to: '/student/progress', icon: TrendingUp, label: 'Degree Progress' },
   { to: '/student/transcript', icon: GraduationCap, label: 'Transcript' },
   { to: '/student/exams', icon: ClipboardList, label: 'Exam Schedule' },
+  { to: '/student/attendance', icon: UserCheck, label: 'Attendance' },
+  { to: '/student/materials', icon: FileText, label: 'Materials' },
   { to: '/student/fees', icon: Wallet, label: 'Fees & Tuition' },
 ]
 

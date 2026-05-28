@@ -20,8 +20,12 @@ class Faculty(Base):
     established_year: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
     # Relationships
-    departments = relationship("Department", back_populates="faculty", lazy="selectin")
-    deans = relationship("Dean", back_populates="faculty", lazy="selectin")
+    # Not eagerly loaded — Faculty is joined from Department.faculty, and
+    # eager-loading departments/deans from there triggered a cascade across
+    # every department and dean in the faculty. No callsite reads these via
+    # the relationship; callers that need the list query directly.
+    departments = relationship("Department", back_populates="faculty", lazy="select")
+    deans = relationship("Dean", back_populates="faculty", lazy="select")
 
     def __repr__(self) -> str:
         return f"<Faculty(id={self.id}, name={self.name!r}, code={self.code!r})>"

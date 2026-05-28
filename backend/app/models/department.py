@@ -25,13 +25,17 @@ class Department(Base):
     contact_phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
 
     # Relationships
-    courses = relationship("Course", back_populates="department", lazy="selectin")
-    students = relationship("Student", back_populates="department", lazy="selectin")
+    # These four collections are NOT eagerly loaded — loading a Department used
+    # to drag in every course/student/professor/degree_plan in that department
+    # (and each of those carried their own eager graph). No callsite reads them
+    # at the relationship level — code that needs them queries directly.
+    courses = relationship("Course", back_populates="department", lazy="select")
+    students = relationship("Student", back_populates="department", lazy="select")
     degree_plans = relationship(
-        "DegreePlan", back_populates="department", lazy="selectin"
+        "DegreePlan", back_populates="department", lazy="select"
     )
     professors = relationship(
-        "Professor", back_populates="department", lazy="selectin"
+        "Professor", back_populates="department", lazy="select"
     )
     head = relationship(
         "DepartmentHead",

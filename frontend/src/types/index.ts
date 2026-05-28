@@ -68,6 +68,7 @@ export interface TranscriptCourse {
   credits: number | null
   semester: string
   partial_grade: number | null
+  attendance_grade: number | null
   final_grade: number | null
   total_grade: number | null
   grade: string | null
@@ -130,6 +131,64 @@ export interface Exam {
   start_time: string
   end_time: string
   location: string | null
+}
+
+// ─── Professor exam management ──────────────────────────────────────────────
+export type ExamType = 'midterm' | 'final' | 'quiz' | 'practical'
+
+export interface ProfessorExam {
+  id: number
+  section_id: number | null
+  course_id: number | null
+  course_code: string | null
+  course_name: string | null
+  exam_type: ExamType
+  exam_date: string
+  start_time: string
+  end_time: string
+  location: string | null
+  grade_component: 'partial_grade' | 'final_grade' | null
+  max_score: number | null
+  enrolled_count: number | null
+  graded_count: number | null
+  average_score: number | null
+}
+
+export interface ProfessorExamCreatePayload {
+  course_id: number
+  exam_type: ExamType
+  exam_date: string
+  start_time: string
+  end_time: string
+  location: string | null
+}
+
+export type ProfessorExamUpdatePayload = Partial<
+  Omit<ProfessorExamCreatePayload, 'course_id'>
+>
+
+export interface ExamGradeStudent {
+  enrollment_id: number
+  student_id: number
+  student_number: string
+  first_name: string
+  last_name: string
+  score: number | null
+}
+
+export interface ExamGradeSheet {
+  exam_id: number
+  course_code: string | null
+  course_name: string | null
+  exam_type: ExamType
+  grade_component: 'partial_grade' | 'final_grade' | null
+  max_score: number | null
+  students: ExamGradeStudent[]
+}
+
+export interface ExamGradeEntry {
+  enrollment_id: number
+  score: number | null
 }
 
 export interface FinancialRecord {
@@ -211,7 +270,8 @@ export interface ProfessorScheduleEntry {
 }
 
 export interface ProfessorScheduleResponse {
-  semester: SemesterType
+  // The current semester's full name (e.g. "Fall 2027"), not just the season.
+  semester: string | null
   schedule: ProfessorScheduleEntry[]
 }
 
@@ -759,4 +819,130 @@ export interface SectionConflict {
   end_time: string
   other_start_time: string
   other_end_time: string
+}
+// ─── Attendance ─────────────────────────────────────────────────────────────
+export type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused'
+
+export interface AttendanceTodayClass {
+  section_id: number
+  course_id: number
+  course_code: string
+  course_name: string
+  section_code: string
+  day_of_week: string
+  start_time: string
+  end_time: string
+  room: string | null
+  building: string | null
+  enrolled_count: number
+}
+
+export interface AttendanceRosterEntry {
+  enrollment_id: number
+  student_id: number
+  student_number: string
+  first_name: string
+  last_name: string
+  status: AttendanceStatus
+  notes: string | null
+}
+
+export interface AttendanceRoster {
+  section_id: number
+  course_code: string
+  course_name: string
+  section_code: string
+  session_date: string
+  students: AttendanceRosterEntry[]
+}
+
+export interface AttendanceSaveEntry {
+  enrollment_id: number
+  status: AttendanceStatus
+  notes?: string | null
+}
+
+export interface AttendanceSavePayload {
+  session_date: string
+  entries: AttendanceSaveEntry[]
+}
+
+export interface StudentCourseAttendance {
+  course_id: number
+  course_code: string
+  course_name: string
+  total_sessions: number
+  present: number
+  absent: number
+  late: number
+  excused: number
+  attendance_pct: number
+}
+
+export interface AttendanceSession {
+  session_date: string
+  status: AttendanceStatus
+  notes: string | null
+}
+
+export interface StudentCourseAttendanceDetail {
+  course_id: number
+  course_code: string
+  course_name: string
+  sessions: AttendanceSession[]
+}
+// ─── Professor dashboard ─────────────────────────────────────────────────────
+export interface ProfTodayClass {
+  section_id: number
+  course_id: number
+  course_code: string
+  course_name: string
+  section_code: string
+  day_of_week: string
+  start_time: string
+  end_time: string
+  room: string | null
+  building: string | null
+  enrolled_count: number
+}
+
+export interface ProfAtRiskStudent {
+  student_id: number
+  student_name: string
+  student_number: string
+  course_code: string | null
+  attendance_pct: number | null
+  total_grade: number | null
+  reason: string
+}
+
+export interface ProfessorDashboard {
+  current_semester: string | null
+  stats: {
+    courses: number
+    students: number
+    avg_attendance_pct: number | null
+  }
+  today_classes: ProfTodayClass[]
+  at_risk: ProfAtRiskStudent[]
+}
+export interface CourseMaterial {
+  id: number
+  course_id: number
+  course_code: string | null
+  course_name: string | null
+  title: string
+  description: string | null
+  filename: string
+  content_type: string
+  size_bytes: number
+  uploaded_at: string
+  uploader_name: string | null
+}
+
+export interface UploadMaterialPayload {
+  courseId: number
+  file: File
+  title: string
+  description?: string | null
 }

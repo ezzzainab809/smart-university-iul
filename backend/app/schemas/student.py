@@ -68,6 +68,7 @@ class TranscriptCourseRead(BaseModel):
     semester: str
     section_id: int | None = None
     partial_grade: float | None = None
+    attendance_grade: float | None = None
     final_grade: float | None = None
     total_grade: float | None = None
     grade: str | None = None

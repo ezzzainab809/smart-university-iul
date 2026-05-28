@@ -1,21 +1,44 @@
 import { useMemo } from 'react'
-import { Clock, MapPin } from 'lucide-react'
+import { CalendarRange, Clock, MapPin, Sparkles, Sun } from 'lucide-react'
 import { useProfessorSchedule } from '@/hooks/queries/use-professor-queries'
-import type { ProfessorScheduleEntry, DayOfWeek, SemesterType } from '@/types'
+import type { ProfessorScheduleEntry, DayOfWeek } from '@/types'
 
-const IUL_NAVY_DARK = '#1f2a38'
-const IUL_ACCENT_DARK = '#4d6b80'
-const IUL_SAND = '#dbd0be'
-const BG_CREAM = '#f0ead9'
-const TEXT_BODY = '#4a5568'
-const TEXT_MUTED = '#6b7280'
-const BORDER = '#e5e7eb'
+// Shared editorial palette
+const C = {
+  bgPage: '#f5efe1',
+  bgCard: '#ffffff',
+  bgCardSoft: '#fbf7ec',
+  border: '#e0d4b8',
+  borderSoft: '#eee8d8',
+  navy: '#2f3d4d',
+  navyDark: '#1f2a38',
+  navySoft: '#4d6b80',
+  gold: '#b8946c',
+  textBody: '#3f4a59',
+  textMuted: '#8a8270',
+} as const
+
+type Accent = { color: string; bg: string; tint: string; gradFrom: string; gradTo: string }
+// Per-course accents — each course code consistently picks one of these via a
+// tiny hash so CCE410 always reads the same colour every time you see it.
+const ACCENTS: Accent[] = [
+  { color: '#34516e', bg: 'rgba(52, 81, 110, 0.12)',  tint: 'rgba(52, 81, 110, 0.05)',  gradFrom: '#34516e', gradTo: '#4a6987' },
+  { color: '#a78462', bg: 'rgba(167, 132, 98, 0.16)', tint: 'rgba(167, 132, 98, 0.06)', gradFrom: '#a78462', gradTo: '#c19f7d' },
+  { color: '#778769', bg: 'rgba(119, 135, 105, 0.15)',tint: 'rgba(119, 135, 105, 0.05)',gradFrom: '#778769', gradTo: '#94a585' },
+  { color: '#9a6450', bg: 'rgba(154, 100, 80, 0.14)', tint: 'rgba(154, 100, 80, 0.05)', gradFrom: '#9a6450', gradTo: '#b78568' },
+]
+
+function accentFor(courseCode: string): Accent {
+  const n = courseCode.split('').reduce((a, c) => a + c.charCodeAt(0), 0)
+  return ACCENTS[n % ACCENTS.length] ?? ACCENTS[0]!
+}
 
 const DAYS: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const CURRENT_SEMESTER: SemesterType = 'Spring'
 
 export default function ProfessorSchedulePage() {
-  const { data: schedule = [], isLoading } = useProfessorSchedule(CURRENT_SEMESTER)
+  const { data, isLoading } = useProfessorSchedule()
+  const schedule = data?.schedule ?? []
+  const semesterLabel = data?.semester ?? 'Current semester'
 
   const byDay = useMemo(() => {
     const map = new Map<DayOfWeek, ProfessorScheduleEntry[]>()
@@ -29,120 +52,207 @@ export default function ProfessorSchedulePage() {
   }, [schedule])
 
   const today = DAYS[(new Date().getDay() + 6) % 7]
+  const todaySessions = today ? (byDay.get(today)?.length ?? 0) : 0
   const totalHours = useMemo(
     () => schedule.reduce((sum, e) => sum + minutesBetween(e.start_time, e.end_time), 0) / 60,
     [schedule],
   )
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-10">
-      <div className="mb-8">
-        <p className="text-[11px] tracking-[0.3em] uppercase font-semibold mb-3" style={{ color: IUL_ACCENT_DARK }}>
-          {CURRENT_SEMESTER} Semester
-        </p>
-        <h1 className="font-serif mb-2" style={{ fontSize: 'clamp(1.75rem, 3vw, 2.5rem)', color: IUL_NAVY_DARK }}>
-          Teaching Schedule
-        </h1>
-        <p style={{ color: TEXT_BODY }}>
-          Your weekly class schedule. {isLoading ? 'Loading…' : `${schedule.length} sessions · ${totalHours.toFixed(1)} hours per week`}
-        </p>
-      </div>
-
-      {isLoading ? (
-        <p className="text-sm" style={{ color: TEXT_MUTED }}>Loading schedule…</p>
-      ) : schedule.length === 0 ? (
-        <div
-          className="py-16 text-center rounded-sm"
-          style={{ backgroundColor: '#ffffff', border: `1px dashed ${BORDER}` }}
-        >
-          <Clock className="size-8 mx-auto mb-3" style={{ color: IUL_ACCENT_DARK }} />
-          <p className="text-sm" style={{ color: TEXT_BODY }}>
-            No classes scheduled for this semester yet.
+    <div className="min-h-full" style={{ backgroundColor: C.bgPage }}>
+      <div className="max-w-7xl mx-auto px-6 py-10">
+        {/* Hero */}
+        <header className="mb-8">
+          <p className="text-[10px] tracking-[0.3em] uppercase font-semibold mb-3" style={{ color: C.gold }}>
+            {semesterLabel} · Weekly schedule
           </p>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {DAYS.map((day) => {
-            const entries = byDay.get(day) ?? []
-            if (entries.length === 0) return null
-            const isToday = day === today
+          <h1 className="font-serif mb-5" style={{ fontSize: 'clamp(1.875rem, 4vw, 2.75rem)', lineHeight: 1.1, color: C.navyDark }}>
+            Teaching Schedule
+          </h1>
 
-            return (
-              <section
-                key={day}
-                className="rounded-sm overflow-hidden"
-                style={{
-                  backgroundColor: '#ffffff',
-                  border: `1px solid ${isToday ? IUL_SAND : BORDER}`,
-                  boxShadow: isToday ? '0 4px 24px -8px rgba(47,61,77,0.08)' : 'none',
-                }}
-              >
-                <div
-                  className="px-6 py-3 flex items-center justify-between"
-                  style={{
-                    backgroundColor: isToday ? BG_CREAM : 'rgba(240,234,217,0.4)',
-                    borderBottom: `1px solid ${isToday ? IUL_SAND : BORDER}`,
-                  }}
-                >
-                  <h2 className="font-serif text-lg" style={{ color: IUL_NAVY_DARK }}>
-                    {day}
-                  </h2>
-                  <div className="flex items-center gap-3">
-                    {isToday && (
-                      <span
-                        className="text-[10px] tracking-[0.2em] uppercase font-semibold px-2 py-0.5 rounded-sm"
-                        style={{ backgroundColor: '#2f3d4d', color: IUL_SAND }}
-                      >
-                        Today
-                      </span>
-                    )}
-                    <span className="text-xs" style={{ color: TEXT_MUTED }}>
-                      {entries.length} {entries.length === 1 ? 'session' : 'sessions'}
-                    </span>
-                  </div>
-                </div>
-                <ul className="divide-y" style={{ borderColor: BORDER }}>
-                  {entries.map((entry, i) => (
-                    <li key={`${day}-${entry.start_time}-${entry.course_code}-${i}`} className="px-6 py-4 flex items-center gap-5">
-                      <div
-                        className="flex flex-col items-center justify-center rounded-sm px-3 py-2 shrink-0"
-                        style={{ backgroundColor: BG_CREAM, border: `1px solid ${IUL_SAND}`, minWidth: 86 }}
-                      >
-                        <span className="font-serif text-sm" style={{ color: IUL_NAVY_DARK }}>
-                          {formatTime(entry.start_time)}
-                        </span>
-                        <span className="text-[10px] tracking-[0.2em]" style={{ color: IUL_ACCENT_DARK }}>
-                          to {formatTime(entry.end_time)}
-                        </span>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[11px] tracking-[0.3em] uppercase font-semibold mb-1" style={{ color: IUL_ACCENT_DARK }}>
-                          {entry.course_code}
-                        </p>
-                        <p className="font-serif text-base mb-1" style={{ color: IUL_NAVY_DARK }}>
-                          {entry.course_name}
-                        </p>
-                        <p className="flex items-center gap-1.5 text-xs" style={{ color: TEXT_MUTED }}>
-                          <MapPin className="size-3" />
-                          {entry.building ?? 'TBD'} {entry.room ? `· Room ${entry.room}` : ''}
-                        </p>
-                      </div>
-                      <div className="hidden sm:block text-right">
-                        <p className="text-xs" style={{ color: TEXT_MUTED }}>
-                          {minutesBetween(entry.start_time, entry.end_time)} min
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )
-          })}
-        </div>
-      )}
+          {/* Stat pills */}
+          <div className="flex flex-wrap items-center gap-2">
+            <StatPill icon={CalendarRange} label={`${schedule.length} ${schedule.length === 1 ? 'session' : 'sessions'} / week`} />
+            <StatPill icon={Clock} label={`${totalHours.toFixed(1)}h teaching`} />
+            <StatPill
+              icon={Sun}
+              label={
+                todaySessions > 0
+                  ? `${todaySessions} today (${today})`
+                  : `No classes ${today ?? 'today'}`
+              }
+              tone={todaySessions > 0 ? 'accent' : 'muted'}
+            />
+          </div>
+        </header>
+
+        {/* Schedule grid */}
+        {isLoading ? (
+          <div className="space-y-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-32 rounded-2xl animate-pulse" style={{ backgroundColor: C.bgCardSoft, border: `1px solid ${C.borderSoft}` }} />
+            ))}
+          </div>
+        ) : schedule.length === 0 ? (
+          <div
+            className="py-16 text-center rounded-2xl"
+            style={{ backgroundColor: C.bgCard, border: `1px dashed ${C.border}` }}
+          >
+            <Clock className="size-8 mx-auto mb-3" style={{ color: C.navySoft }} />
+            <p className="text-sm font-semibold" style={{ color: C.navyDark }}>
+              No classes scheduled this semester yet.
+            </p>
+            <p className="text-xs mt-1" style={{ color: C.textMuted }}>
+              Weekly meetings appear here once they're added to a course section.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {DAYS.map((day) => {
+              const entries = byDay.get(day) ?? []
+              if (entries.length === 0) return null
+              return (
+                <DaySection
+                  key={day}
+                  day={day}
+                  entries={entries}
+                  isToday={day === today}
+                />
+              )
+            })}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
+
+// ── Stat pill ───────────────────────────────────────────────────────────────
+
+function StatPill({
+  icon: Icon, label, tone = 'normal',
+}: {
+  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>
+  label: string
+  tone?: 'normal' | 'accent' | 'muted'
+}) {
+  const bg = tone === 'accent' ? 'rgba(184, 148, 108, 0.16)' : tone === 'muted' ? C.bgCardSoft : C.bgCard
+  const fg = tone === 'accent' ? C.gold : tone === 'muted' ? C.textMuted : C.navyDark
+  const border = tone === 'normal' ? C.border : 'transparent'
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold"
+      style={{ backgroundColor: bg, color: fg, border: `1px solid ${border}` }}
+    >
+      <Icon className="size-3.5" />
+      {label}
+    </span>
+  )
+}
+
+// ── Day section ─────────────────────────────────────────────────────────────
+
+function DaySection({
+  day, entries, isToday,
+}: { day: DayOfWeek; entries: ProfessorScheduleEntry[]; isToday: boolean }) {
+  return (
+    <section
+      className="rounded-2xl overflow-hidden"
+      style={{
+        backgroundColor: C.bgCard,
+        border: `1px solid ${isToday ? C.gold : C.border}`,
+        boxShadow: isToday ? '0 6px 24px -10px rgba(184, 148, 108, 0.4)' : '0 1px 2px rgba(31,42,56,0.04)',
+      }}
+    >
+      {/* Day header */}
+      <div
+        className="px-5 py-3 flex items-center justify-between"
+        style={{
+          background: isToday
+            ? `linear-gradient(90deg, rgba(184, 148, 108, 0.16), rgba(184, 148, 108, 0.04))`
+            : C.bgCardSoft,
+          borderBottom: `1px solid ${isToday ? 'rgba(184, 148, 108, 0.3)' : C.borderSoft}`,
+        }}
+      >
+        <div className="flex items-center gap-3">
+          <h2 className="font-serif text-lg" style={{ color: C.navyDark }}>{day}</h2>
+          {isToday && (
+            <span
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] tracking-[0.2em] uppercase font-semibold"
+              style={{ background: `linear-gradient(135deg, ${C.gold}, #d4b08a)`, color: '#ffffff' }}
+            >
+              <Sparkles className="size-3" />
+              Today
+            </span>
+          )}
+        </div>
+        <span className="text-[11px]" style={{ color: C.textMuted }}>
+          {entries.length} {entries.length === 1 ? 'session' : 'sessions'}
+        </span>
+      </div>
+
+      {/* Sessions list */}
+      <ul>
+        {entries.map((entry, i) => {
+          const accent = accentFor(entry.course_code)
+          const duration = minutesBetween(entry.start_time, entry.end_time)
+          return (
+            <li
+              key={`${day}-${entry.start_time}-${entry.course_code}-${i}`}
+              className="px-5 py-4 flex items-center gap-4 transition-colors hover:bg-black/[0.015]"
+              style={{ borderBottom: i === entries.length - 1 ? 'none' : `1px solid ${C.borderSoft}` }}
+            >
+              {/* Time block — gradient using the course's accent */}
+              <div
+                className="flex flex-col items-center justify-center rounded-xl px-3 py-2.5 shrink-0 text-white"
+                style={{
+                  background: `linear-gradient(135deg, ${accent.gradFrom}, ${accent.gradTo})`,
+                  minWidth: 86,
+                  boxShadow: `0 4px 14px -4px ${accent.color}55`,
+                }}
+              >
+                <span className="font-serif text-base leading-none">{formatTime(entry.start_time)}</span>
+                <span className="text-[10px] tracking-[0.15em] opacity-80 mt-1">to {formatTime(entry.end_time)}</span>
+              </div>
+
+              {/* Course details */}
+              <div className="flex-1 min-w-0">
+                <p
+                  className="text-[10px] tracking-[0.3em] uppercase font-semibold mb-1"
+                  style={{ color: accent.color }}
+                >
+                  {entry.course_code}
+                </p>
+                <p className="font-serif text-base leading-tight mb-1.5" style={{ color: C.navyDark }}>
+                  {entry.course_name}
+                </p>
+                <span
+                  className="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-md"
+                  style={{ backgroundColor: accent.tint, color: accent.color }}
+                >
+                  <MapPin className="size-3" />
+                  {entry.building ?? 'TBD'}{entry.room ? ` · Room ${entry.room}` : ''}
+                </span>
+              </div>
+
+              {/* Duration */}
+              <div className="hidden sm:block text-right flex-shrink-0">
+                <p className="font-serif text-base leading-none" style={{ color: C.navyDark }}>
+                  {duration}
+                </p>
+                <p className="text-[10px] tracking-[0.2em] uppercase mt-1" style={{ color: C.textMuted }}>
+                  min
+                </p>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
 
 function formatTime(t: string): string {
   return t.length >= 5 ? t.slice(0, 5) : t

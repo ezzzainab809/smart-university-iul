@@ -3,6 +3,7 @@ from datetime import date, datetime
 
 from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.models.announcement import Announcement
@@ -92,7 +93,14 @@ async def get_all_courses(
 
 
 async def get_course(db: AsyncSession, course_id: int) -> Course:
-    result = await db.execute(select(Course).where(Course.id == course_id))
+    # selectinload(Course.instructor) — Course.instructor is now lazy-by-default;
+    # the chat tool that returns course details (function_executor) reads
+    # instructor.first_name/last_name, so opt in here.
+    result = await db.execute(
+        select(Course)
+        .options(selectinload(Course.instructor))
+        .where(Course.id == course_id)
+    )
     course = result.unique().scalar_one_or_none()
     if not course:
         raise NotFoundError("Course not found")
@@ -329,12 +337,14 @@ def _fill_student_scope(student: Student, scope: AnnouncementScope) -> None:
     scope.year = max(1, min(7, date.today().year - student.enrollment_year + 1))
 
 
-def _fill_professor_scope(prof: Professor, scope: AnnouncementScope) -> None:
+def _fill_professor_scope(
+    prof: Professor, scope: AnnouncementScope, course_ids: list[int]
+) -> None:
     if prof.department_id:
         scope.department_ids = [prof.department_id]
     if prof.department and prof.department.faculty_id:
         scope.faculty_ids = [prof.department.faculty_id]
-    scope.course_ids = [c.id for c in (prof.courses_teaching or [])]
+    scope.course_ids = course_ids
 
 
 def _fill_department_head_scope(dh: DepartmentHead, scope: AnnouncementScope) -> None:
@@ -367,7 +377,16 @@ async def build_announcement_scope_for_user(
         return scope
 
     if active_role == "professor" and fm.professor_profile is not None:
-        _fill_professor_scope(fm.professor_profile, scope)
+        # courses_teaching is now lazy; fetch the IDs directly so we don't pull
+        # the full Course graph for each course the professor teaches.
+        rows = await db.execute(
+            select(Course.id).where(
+                Course.instructor_id == fm.professor_profile.id
+            )
+        )
+        _fill_professor_scope(
+            fm.professor_profile, scope, [r[0] for r in rows.all()]
+        )
     elif active_role == "department_head" and fm.department_head_profile is not None:
         _fill_department_head_scope(fm.department_head_profile, scope)
     elif active_role == "dean" and fm.dean_profile is not None:
@@ -664,11 +683,15 @@ async def search_courses(
     db: AsyncSession, query: str, department_id: int | None = None, limit: int = 20
 ) -> list[Course]:
     pattern = f"%{query}%"
-    q = select(Course).where(
-        Course.is_active == True,
-        (Course.name.ilike(pattern))
-        | (Course.code.ilike(pattern))
-        | (Course.description.ilike(pattern)),
+    q = (
+        select(Course)
+        .options(selectinload(Course.instructor))
+        .where(
+            Course.is_active == True,
+            (Course.name.ilike(pattern))
+            | (Course.code.ilike(pattern))
+            | (Course.description.ilike(pattern)),
+        )
     )
     if department_id:
         q = q.where(Course.department_id == department_id)

@@ -130,12 +130,19 @@ export default function TranscriptPage() {
                               <BookOpen className="size-3" />
                               {c.credits} cr
                             </span>
-                            <span>
+                                                       <span>
                               Partial{' '}
                               <span className="font-medium text-foreground">
                                 {c.partial_grade != null ? c.partial_grade.toFixed(2) : '—'}
                               </span>
-                              <span className="text-muted-foreground/60"> / 40</span>
+                              <span className="text-muted-foreground/60"> / 30</span>
+                            </span>
+                            <span>
+                              Attendance{' '}
+                              <span className="font-medium text-foreground">
+                                {c.attendance_grade != null ? c.attendance_grade.toFixed(2) : '—'}
+                              </span>
+                              <span className="text-muted-foreground/60"> / 10</span>
                             </span>
                             <span>
                               Final{' '}

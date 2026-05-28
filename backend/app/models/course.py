@@ -24,8 +24,12 @@ class Course(Base):
 
     # Relationships
     department = relationship("Department", back_populates="courses", lazy="joined")
+    # `instructor` is NOT eagerly loaded — Course is touched via section.course,
+    # schedule.course, exam.course, enrollment.course etc., and joining Professor
+    # there pulls in the whole faculty/department graph. Callers that need the
+    # instructor must opt in with selectinload(Course.instructor).
     instructor = relationship(
-        "Professor", back_populates="courses_teaching", lazy="joined"
+        "Professor", back_populates="courses_teaching", lazy="select"
     )
     prerequisites = relationship(
         "Prerequisite",

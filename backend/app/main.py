@@ -29,6 +29,9 @@ from app.routers import (
     students,
     voice,
     admin_chat,
+    attendance,
+    professor_chat,
+    course_materials,
 )
 
 
@@ -85,8 +88,9 @@ app.include_router(schedules.router)
 app.include_router(students.router)
 app.include_router(voice.router)
 app.include_router(admin_chat.router)
-
-
+app.include_router(attendance.router)
+app.include_router(professor_chat.router)
+app.include_router(course_materials.router)
 @app.exception_handler(IntegrityError)
 async def integrity_error_handler(request: Request, exc: IntegrityError):
     detail = str(exc.orig) if exc.orig else str(exc)

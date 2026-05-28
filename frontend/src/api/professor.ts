@@ -5,9 +5,11 @@ import {
   mockProfessorSchedule, mockStudentAcademic,
 } from '@/data/mock-data'
 import type {
-  ProfessorProfile, ProfessorCourse, CourseStudent, CourseStudentsResponse,
-  ProfessorScheduleEntry, ProfessorScheduleResponse,
+  ProfessorProfile,ProfessorDashboard, ProfessorCourse, CourseStudent, CourseStudentsResponse,
+  ProfessorScheduleResponse,
   StudentAcademicSummary, GradeUpdatePayload, SemesterType,
+  ProfessorExam, ProfessorExamCreatePayload, ProfessorExamUpdatePayload,
+  ExamGradeSheet, ExamGradeEntry,
 } from '@/types'
 
 const delay = (ms = 500) => new Promise<void>((r) => setTimeout(r, ms))
@@ -48,8 +50,52 @@ export const getStudentAcademic = async (studentId: number): Promise<StudentAcad
   return data
 }
 
-export const getSchedule = async (semester: SemesterType = 'Spring'): Promise<ProfessorScheduleEntry[]> => {
-  if (USE_MOCK) { await delay(); return mockProfessorSchedule }
-  const { data } = await client.get<ProfessorScheduleResponse>('/api/professors/me/schedule', { params: { semester } })
-  return data.schedule
+export const getSchedule = async (): Promise<ProfessorScheduleResponse> => {
+  if (USE_MOCK) { await delay(); return { semester: null, schedule: mockProfessorSchedule } }
+  const { data } = await client.get<ProfessorScheduleResponse>('/api/professors/me/schedule')
+  return data
+}
+
+export const getDashboard = async (): Promise<ProfessorDashboard> => {
+  const { data } = await client.get<ProfessorDashboard>('/api/professors/me/dashboard')
+  return data
+}
+
+// ─── Exams ──────────────────────────────────────────────────────────────────
+export const getExams = async (): Promise<ProfessorExam[]> => {
+  const { data } = await client.get<ProfessorExam[]>('/api/professors/me/exams')
+  return data
+}
+
+export const createExam = async (payload: ProfessorExamCreatePayload): Promise<ProfessorExam> => {
+  const { data } = await client.post<ProfessorExam>('/api/professors/me/exams', payload)
+  return data
+}
+
+export const updateExam = async (
+  examId: number,
+  payload: ProfessorExamUpdatePayload,
+): Promise<ProfessorExam> => {
+  const { data } = await client.put<ProfessorExam>(`/api/professors/me/exams/${examId}`, payload)
+  return data
+}
+
+export const deleteExam = async (examId: number): Promise<void> => {
+  await client.delete(`/api/professors/me/exams/${examId}`)
+}
+
+export const getExamGradeSheet = async (examId: number): Promise<ExamGradeSheet> => {
+  const { data } = await client.get<ExamGradeSheet>(`/api/professors/me/exams/${examId}/grades`)
+  return data
+}
+
+export const saveExamGrades = async (
+  examId: number,
+  grades: ExamGradeEntry[],
+): Promise<ExamGradeSheet> => {
+  const { data } = await client.put<ExamGradeSheet>(
+    `/api/professors/me/exams/${examId}/grades`,
+    { grades },
+  )
+  return data
 }

@@ -122,8 +122,9 @@ async def get_student_transcript(db: AsyncSession, student_id: int) -> dict:
         # back to the stored letter grade. The derived letter is the source of
         # truth and feeds GPA computation as well.
         partial = float(enrollment.partial_grade) if enrollment.partial_grade is not None else None
+        attendance = float(enrollment.attendance_grade) if enrollment.attendance_grade is not None else None
         final = float(enrollment.final_grade) if enrollment.final_grade is not None else None
-        total = (partial + final) if (partial is not None and final is not None) else None
+        total = (partial + (attendance or 0) + final) if (partial is not None and final is not None) else None
         letter = compute_letter_from_total(total) if total is not None else enrollment.grade
 
         sem = enrollment.semester
@@ -147,6 +148,7 @@ async def get_student_transcript(db: AsyncSession, student_id: int) -> dict:
                 "credits": course.credits,
                 "semester": enrollment.semester,
                 "partial_grade": partial,
+                "attendance_grade": float(enrollment.attendance_grade) if enrollment.attendance_grade is not None else None,
                 "final_grade": final,
                 "total_grade": total,
                 "grade": letter,

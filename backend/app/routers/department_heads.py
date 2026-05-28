@@ -1,6 +1,7 @@
 """Department Head routes."""
 
 from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import get_current_department_head
@@ -43,41 +44,40 @@ async def get_dept_head_profile_endpoint(
 @router.get("/department/statistics")
 async def get_department_statistics_endpoint(
     dept_head: DepartmentHead = Depends(get_current_department_head),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get statistics for the department head's department."""
-    async for db in get_db():
-        stats = await get_department_statistics(db, dept_head.department_id)
-        return stats
+    return await get_department_statistics(db, dept_head.department_id)
 
 
 @router.get("/department/professors")
 async def get_department_professors_endpoint(
     dept_head: DepartmentHead = Depends(get_current_department_head),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get all professors in the department."""
-    async for db in get_db():
-        professors = await get_department_professors(db, dept_head.department_id)
-        return {"professors": professors}
+    professors = await get_department_professors(db, dept_head.department_id)
+    return {"professors": professors}
 
 
 @router.get("/department/courses")
 async def get_department_courses_endpoint(
     dept_head: DepartmentHead = Depends(get_current_department_head),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get all courses offered by the department."""
-    async for db in get_db():
-        courses = await get_department_courses(db, dept_head.department_id)
-        return {"courses": courses}
+    courses = await get_department_courses(db, dept_head.department_id)
+    return {"courses": courses}
 
 
 @router.get("/department/students")
 async def get_department_students_endpoint(
     dept_head: DepartmentHead = Depends(get_current_department_head),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get all students in the department."""
-    async for db in get_db():
-        students = await get_department_students(db, dept_head.department_id)
-        return {"students": students}
+    students = await get_department_students(db, dept_head.department_id)
+    return {"students": students}
 
 
 @router.post("/department/announcements")
@@ -86,10 +86,9 @@ async def create_department_announcement_endpoint(
     content: str,
     priority: str = "normal",
     dept_head: DepartmentHead = Depends(get_current_department_head),
+    db: AsyncSession = Depends(get_db),
 ):
     """Create a department-level announcement."""
-    async for db in get_db():
-        announcement = await create_department_announcement(
-            db, dept_head.department_id, title, content, priority
-        )
-        return announcement
+    return await create_department_announcement(
+        db, dept_head.department_id, title, content, priority
+    )

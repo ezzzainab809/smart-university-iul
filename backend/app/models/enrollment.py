@@ -25,16 +25,19 @@ class StudentEnrollment(Base):
     enrolled_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     partial_grade: Mapped[Optional[Decimal]] = mapped_column(Numeric(4, 2), nullable=True)
+    attendance_grade: Mapped[Optional[Decimal]] = mapped_column(Numeric(4, 2), nullable=True)
     final_grade: Mapped[Optional[Decimal]] = mapped_column(Numeric(4, 2), nullable=True)
     total_grade: Mapped[Optional[Decimal]] = mapped_column(
         Numeric(5, 2),
         Computed(
             "CASE WHEN partial_grade IS NULL OR final_grade IS NULL "
-            "THEN NULL ELSE partial_grade + final_grade END",
+            "THEN NULL ELSE partial_grade + COALESCE(attendance_grade, 0) + final_grade END",
             persisted=True,
         ),
         nullable=True,
     )
+
+   
 
     student = relationship("Student", back_populates="enrollments")
     section = relationship("CourseSection", lazy="joined")

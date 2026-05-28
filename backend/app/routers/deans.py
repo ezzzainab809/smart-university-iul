@@ -3,6 +3,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import get_current_dean
@@ -46,31 +47,30 @@ async def get_dean_profile_endpoint(
 @router.get("/faculty/statistics")
 async def get_faculty_statistics_endpoint(
     dean: Dean = Depends(get_current_dean),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get statistics for the dean's faculty."""
-    async for db in get_db():
-        stats = await get_faculty_statistics(db, dean.faculty_id)
-        return stats
+    return await get_faculty_statistics(db, dean.faculty_id)
 
 
 @router.get("/faculty/departments")
 async def get_faculty_departments_endpoint(
     dean: Dean = Depends(get_current_dean),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get all departments in the faculty."""
-    async for db in get_db():
-        departments = await get_faculty_departments(db, dean.faculty_id)
-        return {"departments": departments}
+    departments = await get_faculty_departments(db, dean.faculty_id)
+    return {"departments": departments}
 
 
 @router.get("/faculty/department-heads")
 async def get_faculty_department_heads_endpoint(
     dean: Dean = Depends(get_current_dean),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get all department heads in the faculty."""
-    async for db in get_db():
-        dept_heads = await get_faculty_department_heads(db, dean.faculty_id)
-        return {"department_heads": dept_heads}
+    dept_heads = await get_faculty_department_heads(db, dean.faculty_id)
+    return {"department_heads": dept_heads}
 
 
 @router.put("/faculty/departments/{department_id}/head")
@@ -78,11 +78,10 @@ async def assign_department_head_endpoint(
     department_id: int,
     dept_head_id: int,
     dean: Dean = Depends(get_current_dean),
+    db: AsyncSession = Depends(get_db),
 ):
     """Assign a department head to a department."""
-    async for db in get_db():
-        result = await assign_department_head(db, department_id, dept_head_id)
-        return result
+    return await assign_department_head(db, department_id, dept_head_id)
 
 
 @router.post("/faculty/announcements")
@@ -91,13 +90,12 @@ async def create_faculty_announcement_endpoint(
     content: str,
     priority: str = "normal",
     dean: Dean = Depends(get_current_dean),
+    db: AsyncSession = Depends(get_db),
 ):
     """Create a faculty-level announcement."""
-    async for db in get_db():
-        announcement = await create_faculty_announcement(
-            db, dean.faculty_id, title, content, priority
-        )
-        return announcement
+    return await create_faculty_announcement(
+        db, dean.faculty_id, title, content, priority
+    )
 
 
 @router.post("/faculty/departments")
@@ -106,10 +104,9 @@ async def create_department_endpoint(
     code: str,
     description: Optional[str] = None,
     dean: Dean = Depends(get_current_dean),
+    db: AsyncSession = Depends(get_db),
 ):
     """Create a new department under the faculty."""
-    async for db in get_db():
-        department = await create_department(
-            db, dean.faculty_id, name, code, description
-        )
-        return department
+    return await create_department(
+        db, dean.faculty_id, name, code, description
+    )

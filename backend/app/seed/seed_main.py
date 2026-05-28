@@ -39,6 +39,15 @@ from app.models.semester import Semester
 from app.models.student import Student
 from app.models.user import User
 
+def _grade_components(letter: str) -> tuple[float, float, float]:
+    """Split a letter grade into (partial/30, attendance/10, final/60) summing
+    to a total within that letter's band on the IUL 100-point scale."""
+    targets = {
+        "A+": 97, "A": 93, "A-": 91, "B+": 88, "B": 85, "B-": 82,
+        "C+": 78, "C": 75, "C-": 72, "D+": 68, "D": 63, "D-": 61, "F": 50,
+    }
+    total = targets.get(letter, 75)
+    return round(total * 0.30, 2), round(total * 0.10, 2), round(total * 0.60, 2)
 
 async def seed():
     async with async_session() as db:
@@ -466,14 +475,19 @@ async def seed():
                     grade = grades[course_idx % len(grades)]
                     course_id = courses_data[course_idx].id
                     section = await section_for(course_id, sem_name)
+                    p, a, f = _grade_components(grade.value)
                     db.add(
                         StudentEnrollment(
                             student_id=student.id,
                             section_id=section.id,
                             grade=grade.value,
+                            partial_grade=p,
+                            attendance_grade=a,
+                            final_grade=f,
                             status=EnrollmentStatus.COMPLETED.value,
                         )
                     )
+
 
             # Current semester enrollment
             spring_section = await section_for(course_map["CCE400"].id, "Spring 2026")

@@ -64,7 +64,7 @@ const ROLE_CONFIG: Record<
     subtitle: 'Manage your courses, students and grade entry.',
     icon: BookOpen,
     mock: { email: 'ahmad.khalil@iul.edu.lb', password: 'prof123' },
-    redirect: '/professor/dashboard',
+    redirect: '/professor/assistant',
   },
   department_head: {
     title: 'Department Head Portal',

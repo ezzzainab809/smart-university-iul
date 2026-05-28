@@ -36,8 +36,12 @@ class Professor(Base):
         "FacultyMember", back_populates="professor_profile", lazy="joined"
     )
     department = relationship("Department", back_populates="professors", lazy="selectin")
+    # `courses_teaching` is NOT eagerly loaded — for an N-course professor it
+    # pulled in N courses, each carrying its own department/instructor graph,
+    # exploding into dozens of queries per profile fetch. Callers that need it
+    # must opt in with selectinload(Professor.courses_teaching).
     courses_teaching = relationship(
-        "Course", back_populates="instructor", lazy="selectin"
+        "Course", back_populates="instructor", lazy="select"
     )
 
     # ── Hybrid proxies onto FacultyMember (read-only convenience) ─────────────

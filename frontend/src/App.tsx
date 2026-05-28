@@ -11,6 +11,7 @@ import AdminLayout from '@/components/layout/admin-layout'
 import ProfessorLayout from '@/components/layout/professor-layout'
 
 // Lazy load all pages for code splitting
+
 const HomePage = lazy(() => import('@/pages/home-page'))
 const LoginPage = lazy(() => import('@/pages/login-page'))
 const ChatPage = lazy(() => import('@/pages/student/chat-page'))
@@ -39,6 +40,14 @@ const CourseStudentsPage = lazy(() => import('@/pages/professor/course-students-
 const ProfessorSchedulePage = lazy(() => import('@/pages/professor/schedule-page'))
 const StudentAcademicPage = lazy(() => import('@/pages/professor/student-academic-page'))
 const AdminChatPage = lazy(() => import('@/pages/admin/admin-chat-page'))
+const ProfessorAttendancePage = lazy(() => import('@/pages/professor/attendance-page'))
+const StudentAttendancePage = lazy(() => import('@/pages/student/attendance-page'))
+const ProfessorAssistantPage = lazy(() => import('@/pages/professor/assistant-page'))
+const ProfessorExamsPage = lazy(() => import('@/pages/professor/exams-page'))
+const ProfessorMaterialsPage = lazy(() => import('@/pages/professor/materials-page'))
+const StudentMaterialsPage = lazy(() => import('@/pages/student/materials-page'))
+
+
 
 function PageLoader() {
   return (
@@ -78,6 +87,9 @@ export default function App() {
                   <Route path="exams" element={<ExamsPage />} />
                   <Route path="registration" element={<RegistrationPage />} />
                   <Route path="fees" element={<FeesPage />} />
+                  <Route path="attendance" element={<StudentAttendancePage />} />
+                  <Route path="materials" element={<StudentMaterialsPage />} />
+
                 </Route>
 
                 {/* Professor */}
@@ -85,12 +97,16 @@ export default function App() {
                   path="/professor"
                   element={<RequireProfessor><ProfessorLayout /></RequireProfessor>}
                 >
-                  <Route index element={<Navigate to="dashboard" replace />} />
+                  <Route index element={<Navigate to="assistant" replace />} />
                   <Route path="dashboard" element={<ProfessorDashboard />} />
                   <Route path="courses" element={<ProfessorCoursesPage />} />
                   <Route path="courses/:courseId/students" element={<CourseStudentsPage />} />
                   <Route path="students/:studentId/academic" element={<StudentAcademicPage />} />
                   <Route path="schedule" element={<ProfessorSchedulePage />} />
+                  <Route path="attendance" element={<ProfessorAttendancePage />} />
+                  <Route path="exams" element={<ProfessorExamsPage />} />
+                  <Route path="materials" element={<ProfessorMaterialsPage />} />
+                  <Route path="assistant" element={<ProfessorAssistantPage />} />
                 </Route>
 
                 {/* Admin */}

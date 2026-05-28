@@ -1,3 +1,5 @@
+from app.models.attendance import Attendance
+
 from app.models.announcement import Announcement
 from app.models.campus_location import CampusLocation
 from app.models.conversation import ConversationLog
@@ -20,8 +22,9 @@ from app.models.schedule import Schedule
 from app.models.semester import Semester
 from app.models.student import Student
 from app.models.user import User
-
+from app.models.course_material import CourseMaterial  # noqa: F401
 __all__ = [
+    "Attendance",
     "Announcement",
     "CampusLocation",
     "ConversationLog",
@@ -47,4 +50,5 @@ __all__ = [
     "StudentEnrollment",
     "TuitionFee",
     "User",
+    "CourseMaterial",
 ]
