@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 import {
   LayoutGrid, BookOpen, Calendar, Bell, HelpCircle, Landmark,Sparkles,
   Upload, BarChart2, LogOut, Menu, Shield, Users, GraduationCap, Mail, IdCard, Clock, X,
-  CalendarRange, Layers,
+  CalendarRange, Layers, KeyRound,
 } from 'lucide-react'
 
 const NAV = [
@@ -29,7 +29,7 @@ const NAV = [
   { to: '/admin/documents', icon: Upload, label: 'Documents' },
   { to: '/admin/analytics', icon: BarChart2, label: 'Analytics' },
   { to: '/admin/assistant', icon: Sparkles, label: 'AI Assistant' },
-
+  { to: '/admin/account', icon: KeyRound, label: 'Account' },
 ]
 
 function formatDate(iso: string | null | undefined) {

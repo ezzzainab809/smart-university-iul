@@ -5,15 +5,19 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { ThemeProvider } from '@/components/theme-provider'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { queryClient } from '@/lib/query-client'
-import { RequireStudent, RequireAdmin, RequireProfessor } from '@/components/layout/protected-route'
+import { RequireStudent, RequireAdmin, RequireProfessor,  RequireDepartmentHead } from '@/components/layout/protected-route'
 import StudentLayout from '@/components/layout/student-layout'
 import AdminLayout from '@/components/layout/admin-layout'
 import ProfessorLayout from '@/components/layout/professor-layout'
+import HodLayout from '@/components/layout/hod-layout'
 
 // Lazy load all pages for code splitting
 
 const HomePage = lazy(() => import('@/pages/home-page'))
 const LoginPage = lazy(() => import('@/pages/login-page'))
+// Shared change-password page — same component, mounted under each portal.
+const AccountPage = lazy(() => import('@/pages/student/account-page'))
+
 const ChatPage = lazy(() => import('@/pages/student/chat-page'))
 const SchedulePage = lazy(() => import('@/pages/student/schedule-page'))
 const CoursesPage = lazy(() => import('@/pages/student/courses-page'))
@@ -47,6 +51,15 @@ const ProfessorExamsPage = lazy(() => import('@/pages/professor/exams-page'))
 const ProfessorMaterialsPage = lazy(() => import('@/pages/professor/materials-page'))
 const StudentMaterialsPage = lazy(() => import('@/pages/student/materials-page'))
 
+const HodDashboardPage = lazy(() => import('@/pages/hod/dashboard-page'))
+const HodProfessorsPage = lazy(() => import('@/pages/hod/professors-page'))
+const HodProfessorDetailPage = lazy(() => import('@/pages/hod/professor-detail-page'))
+const HodAssistantPage = lazy(() => import('@/pages/hod/assistant-page'))
+const HodStudentsPage = lazy(() => import('@/pages/hod/students-page'))
+const HodStudentDetailPage = lazy(() => import('@/pages/hod/student-detail-page'))
+const HodCoursesPage = lazy(() => import('@/pages/hod/course-page'))
+const HodCourseDetailPage = lazy(() => import('@/pages/hod/course-detail-page'))
+const HodSchedulePage = lazy(() => import('@/pages/hod/schedule-page'))
 
 
 function PageLoader() {
@@ -72,7 +85,7 @@ export default function App() {
                 <Route path="/login" element={<LoginPage role="student" />} />
                 <Route path="/admin/login" element={<LoginPage role="admin" />} />
                 <Route path="/professor/login" element={<LoginPage role="professor" />} />
-
+                <Route path="/hod/login" element={<LoginPage role="department_head" />} />
                 {/* Student */}
                 <Route
                   path="/student"
@@ -89,7 +102,7 @@ export default function App() {
                   <Route path="fees" element={<FeesPage />} />
                   <Route path="attendance" element={<StudentAttendancePage />} />
                   <Route path="materials" element={<StudentMaterialsPage />} />
-
+                  <Route path="account" element={<AccountPage />} />
                 </Route>
 
                 {/* Professor */}
@@ -107,6 +120,7 @@ export default function App() {
                   <Route path="exams" element={<ProfessorExamsPage />} />
                   <Route path="materials" element={<ProfessorMaterialsPage />} />
                   <Route path="assistant" element={<ProfessorAssistantPage />} />
+                  <Route path="account" element={<AccountPage />} />
                 </Route>
 
                 {/* Admin */}
@@ -128,6 +142,24 @@ export default function App() {
                   <Route path="documents" element={<DocumentsAdminPage />} />
                   <Route path="analytics" element={<AnalyticsPage />} />
                   <Route path="assistant" element={<AdminChatPage />} />
+                  <Route path="account" element={<AccountPage />} />
+                </Route>
+               {/* Department Head */}
+                <Route
+                  path="/hod"
+                  element={<RequireDepartmentHead><HodLayout /></RequireDepartmentHead>}
+                >
+                   <Route index element={<Navigate to="assistant" replace />} />
+                  <Route path="assistant" element={<HodAssistantPage />} />
+                  <Route path="dashboard" element={<HodDashboardPage />} />
+                  <Route path="professors" element={<HodProfessorsPage />} />
+                  <Route path="professors/:id" element={<HodProfessorDetailPage />} />
+                  <Route path="account" element={<AccountPage />} />
+                  <Route path="students" element={<HodStudentsPage />} />
+                  <Route path="students/:id" element={<HodStudentDetailPage />} />
+                  <Route path="courses" element={<HodCoursesPage />} />
+                  <Route path="courses/:id" element={<HodCourseDetailPage />} />
+                  <Route path="schedule" element={<HodSchedulePage />} />
 
                 </Route>
 

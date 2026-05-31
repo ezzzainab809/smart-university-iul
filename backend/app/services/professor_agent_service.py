@@ -37,6 +37,9 @@ What you CAN do:
   breakdown, list at-risk students, summarize a course's averages.
 - Write (with confirmation only): post an announcement to a course, schedule
   an exam for a course.
+- Search the university's knowledge base (memos, holiday notices, policies, FAQs)
+  via search_university_docs. Use it for any factual question whose answer is in
+  an uploaded document. Always cite the source filename.
 
 What you CANNOT do — refuse politely and point to the right page:
 - Change a grade (partial, attendance, final, letter) → "Use the Enter Grades
@@ -169,10 +172,73 @@ PROFESSOR_TOOLS = [
             },
         },
     },
+        {
+        "type": "function",
+        "function": {
+            "name": "search_university_docs",
+            "description": "Search the university's document library — administrative memos, holiday notices, academic-calendar updates, policies, FAQs. Use for ANY question whose answer isn't in your other tools (e.g. 'are classes suspended next week', 'what does the latest memo say', 'what is the policy on X'). Returns the most relevant chunks with source filename — cite it in your reply.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "Natural-language question or keywords."}
+                },
+                "required": ["query"],
+            },
+        },
+    },
+
+    
 ]
 
 
 # ─── Helpers ────────────────────────────────────────────────────────────────
+async def _tool_search_university_docs(db, professor_id, query=None, **_) -> dict:
+    """RAG search over university documents — scoped to what this professor
+    can see (their faculty + department + courses they teach)."""
+    if not query or not query.strip():
+        return {"error": "query is required"}
+
+    from app.services.university_service import AnnouncementScope
+    from app.services.rag_service import similarity_search
+
+    prof = (await db.execute(
+        select(Professor)
+        .options(selectinload(Professor.department))
+        .where(Professor.id == professor_id)
+    )).unique().scalars().first()
+    if not prof:
+        return {"error": "professor not found"}
+
+    course_ids = [r[0] for r in (await db.execute(
+        select(Course.id).where(Course.instructor_id == professor_id)
+    )).all()]
+
+    scope = AnnouncementScope(role="professor", user_id=0)
+    if prof.department_id:
+        scope.department_ids = [prof.department_id]
+    if prof.department and prof.department.faculty_id:
+        scope.faculty_ids = [prof.department.faculty_id]
+    scope.course_ids = course_ids
+
+    hits = await similarity_search(db, query.strip(), scope, top_k=5)
+    if not hits:
+        return {
+            "found": False, "query": query,
+            "note": "No matching documents found in your visible library.",
+        }
+
+    return {
+        "found": True,
+        "query": query,
+        "results": [
+            {
+                "source": h["source"],
+                "score": round(h["score"], 3),
+                "content": h["content"][:800],
+            }
+            for h in hits
+        ],
+    }
 
 
 async def _current_semester(db: AsyncSession) -> Semester | None:
@@ -529,14 +595,16 @@ async def _tool_get_course_summary(db, professor_id, course_code=None, **_) -> d
 
 
 TOOL_DISPATCH = {
+    "send_course_announcement": _tool_send_course_announcement,
+    "schedule_exam": _tool_schedule_exam,
     "list_my_courses": _tool_list_my_courses,
     "get_course_roster": _tool_get_course_roster,
     "get_student_grades": _tool_get_student_grades,
     "get_at_risk_students": _tool_get_at_risk_students,
     "get_course_summary": _tool_get_course_summary,
-    "send_course_announcement": _tool_send_course_announcement,
-    "schedule_exam": _tool_schedule_exam,
+    "search_university_docs": _tool_search_university_docs,   # ← add
 }
+
 
 
 # ─── Agent loop (same shape as the admin agent) ─────────────────────────────

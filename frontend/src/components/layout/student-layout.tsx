@@ -15,6 +15,7 @@ import {
   Hash, Building2, X, ArrowRight, Bell,
   AlertTriangle, Info, AlertCircle, Clock, CheckCircle2, Circle,
   GraduationCap, ListPlus, Wallet, UserCheck, FileText,
+  KeyRound,
 } from 'lucide-react'
 
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000
@@ -68,6 +69,8 @@ const PRIORITY_CONFIG = {
 } as const
 
 const NAV = [
+  { to: '/student/account', icon: KeyRound, label: 'Account' },
+
   { to: '/student/chat', icon: MessageSquare, label: 'AI Assistant' },
   { to: '/student/schedule', icon: Calendar, label: 'My Schedule' },
   { to: '/student/courses', icon: BookOpen, label: 'My Courses' },

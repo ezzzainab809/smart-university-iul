@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import BadRequestError, NotFoundError
-from app.core.security import hash_password
+from app.core.security import hash_password, validate_password_strength
 from app.models.announcement import Announcement
 from app.models.conversation import ConversationLog
 from app.models.course import Course
@@ -150,6 +150,7 @@ async def list_students(
 
 
 async def create_student(db: AsyncSession, data: AdminStudentCreate) -> Student:
+    validate_password_strength(data.password)
     existing_email = await db.execute(select(User).where(User.email == data.email))
     if existing_email.unique().scalar_one_or_none():
         raise BadRequestError(detail="Email already registered")
@@ -339,6 +340,7 @@ async def get_professor_by_id(db: AsyncSession, professor_id: int) -> Professor:
 async def create_professor(
     db: AsyncSession, data: AdminProfessorCreate
 ) -> Professor:
+    validate_password_strength(data.password)
     existing_email = await db.execute(select(User).where(User.email == data.email))
     if existing_email.unique().scalar_one_or_none():
         raise BadRequestError(detail="Email already registered")
@@ -723,6 +725,7 @@ async def get_dean_by_id(db: AsyncSession, dean_id: int) -> Dean:
 
 
 async def create_dean(db: AsyncSession, data: AdminDeanCreate) -> Dean:
+    validate_password_strength(data.password)
     existing_email = await db.execute(select(User).where(User.email == data.email))
     if existing_email.unique().scalar_one_or_none():
         raise BadRequestError(detail="Email already registered")

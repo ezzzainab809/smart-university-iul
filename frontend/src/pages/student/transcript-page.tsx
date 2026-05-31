@@ -116,6 +116,11 @@ export default function TranscriptPage() {
                             <span className="text-sm text-foreground flex-1 min-w-0 truncate">
                               {c.course_name}
                             </span>
+                            {c.in_progress && (
+                              <span className="text-[10px] tracking-[0.18em] uppercase font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 flex-shrink-0">
+                                In progress
+                              </span>
+                            )}
                             <span
                               className={cn(
                                 'text-lg font-bold w-10 text-right flex-shrink-0',

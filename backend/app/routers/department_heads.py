@@ -25,6 +25,7 @@ async def get_dept_head_profile_endpoint(
     """Get the authenticated department head's profile."""
     return {
         "id": dept_head.id,
+        "user_id": dept_head.user.id if dept_head.user else None,
         "employee_id": dept_head.employee_id,
         "first_name": dept_head.first_name,
         "last_name": dept_head.last_name,
@@ -92,3 +93,52 @@ async def create_department_announcement_endpoint(
     return await create_department_announcement(
         db, dept_head.department_id, title, content, priority
     )
+@router.get("/department/analytics")
+async def get_department_analytics_endpoint(
+    dept_head: DepartmentHead = Depends(get_current_department_head),
+    db: AsyncSession = Depends(get_db),
+):
+    """Charts data — GPA distribution + enrolment per course."""
+    from app.services.department_head_service import get_department_analytics
+    return await get_department_analytics(db, dept_head.department_id)
+
+
+@router.get("/professors/{professor_id}/schedule")
+async def get_professor_detail_endpoint(
+    professor_id: int,
+    dept_head: DepartmentHead = Depends(get_current_department_head),
+    db: AsyncSession = Depends(get_db),
+):
+    """Detailed profile + schedule + sections + stats for one professor.
+    Returns 404 if the prof is not in this HoD's department."""
+    from app.services.department_head_service import get_professor_detail
+    return await get_professor_detail(db, dept_head.department_id, professor_id)
+
+
+@router.get("/students/{student_id}")
+async def get_student_detail_endpoint(
+    student_id: int,
+    dept_head: DepartmentHead = Depends(get_current_department_head),
+    db: AsyncSession = Depends(get_db),
+):
+    """Profile + transcript + at-risk reasons for one student.
+    Returns 404 if the student is not in this HoD's department."""
+    from app.services.department_head_service import get_student_detail_for_hod
+    return await get_student_detail_for_hod(db, dept_head.department_id, student_id)
+@router.get("/courses/{course_id}")
+async def get_course_detail_endpoint(
+    course_id: int,
+    dept_head: DepartmentHead = Depends(get_current_department_head),
+    db: AsyncSession = Depends(get_db),
+):
+    """Course profile + sections + roster + stats. 404 if outside this dept."""
+    from app.services.department_head_service import get_course_detail_for_hod
+    return await get_course_detail_for_hod(db, dept_head.department_id, course_id)
+@router.get("/department/schedule")
+async def get_department_schedule_endpoint(
+    dept_head: DepartmentHead = Depends(get_current_department_head),
+    db: AsyncSession = Depends(get_db),
+):
+    """Weekly schedule for every section in this department's current semester."""
+    from app.services.department_head_service import get_department_schedule
+    return await get_department_schedule(db, dept_head.department_id)

@@ -73,6 +73,7 @@ export interface TranscriptCourse {
   total_grade: number | null
   grade: string | null
   status: string
+  in_progress?: boolean
 }
 
 export interface SemesterTranscript {
@@ -945,4 +946,264 @@ export interface UploadMaterialPayload {
   file: File
   title: string
   description?: string | null
+}
+export interface ChangePasswordPayload {
+  current_password: string
+  new_password: string
+}
+// ─── Department Head ────────────────────────────────────────────────────────
+export interface HodProfile {
+  id: number
+  user_id: number | null
+  employee_id: string
+  first_name: string
+  last_name: string
+  title: string
+  appointment_date: string | null
+  term_start: string | null
+  term_end: string | null
+  department: { id: number; name: string; code: string } | null
+  email: string | null
+}
+export interface HodDepartmentStats {
+  professor_count: number
+  student_count: number
+  course_count: number
+  average_gpa: number
+  current_enrollment_count: number
+}
+export interface HodGpaBucket {
+  bucket: 'A' | 'B' | 'C' | 'D' | 'F'
+  count: number
+}
+
+export interface HodCourseEnrollment {
+  code: string
+  name: string
+  count: number
+}
+
+export interface HodGpaByYear {
+  year: number
+  A: number
+  B: number
+  C: number
+  D: number
+  F: number
+}
+
+export interface HodAtRiskByYear {
+  year: number
+  count: number
+}
+
+export interface HodGpaBuckets {
+  A: number
+  B: number
+  C: number
+  D: number
+  F: number
+}
+
+export interface HodGpaByYearSeason {
+  year: number
+  fall: HodGpaBuckets
+  spring: HodGpaBuckets
+}
+
+export interface HodPassRate {
+  code: string
+  name: string
+  total: number
+  passed: number
+  pass_rate: number
+}
+
+export interface HodProfessorGpa {
+  professor_id: number
+  name: string
+  count: number
+  avg_gpa: number
+}
+
+export interface HodAnalytics {
+  gpa_distribution: HodGpaBucket[]
+  enrollment_per_course: HodCourseEnrollment[]
+  gpa_by_year: HodGpaByYear[]
+  gpa_by_year_season: HodGpaByYearSeason[]
+  at_risk_by_year: HodAtRiskByYear[]
+  pass_rate_per_course: HodPassRate[]
+  gpa_per_professor: HodProfessorGpa[]
+}
+export interface HodDepartmentProfessor {
+  id: number
+  employee_id: string
+  first_name: string
+  last_name: string
+  title: string | null
+  specialization: string | null
+  email: string | null
+}
+
+export interface HodProfScheduleEntry {
+  course_code: string
+  course_name: string
+  day_of_week: string
+  start_time: string
+  end_time: string
+  room: string | null
+  building: string | null
+}
+
+export interface HodProfSection {
+  section_id: number
+  section_code: string
+  course_code: string
+  course_name: string
+  credits: number
+  enrolled_count: number
+}
+
+export interface HodProfessorDetail {
+  id: number
+  employee_id: string
+  first_name: string | null
+  last_name: string | null
+  title: string | null
+  specialization: string | null
+  office_location: string | null
+  email: string | null
+  department: { id: number; name: string; code: string } | null
+  semester: string | null
+  schedule: HodProfScheduleEntry[]
+  sections: HodProfSection[]
+  stats: {
+    avg_gpa_assigned: number | null
+    grades_count: number
+    current_students: number
+  }
+}
+export interface HodDepartmentStudent {
+  id: number
+  student_number: string
+  first_name: string
+  last_name: string
+  enrollment_year: number
+  year_level: number          // 1..5, where 5 means "5+"
+  gpa: number
+  credits_earned: number
+  at_risk: boolean
+  academic_status: string
+}
+
+export interface HodStudentAtRiskReason {
+  course_code: string
+  course_name: string
+  reason: string
+}
+
+export interface HodStudentDetail {
+  id: number
+  student_number: string
+  first_name: string
+  last_name: string
+  email: string | null
+  enrollment_year: number
+  year_level: number
+  academic_status: string
+  department: { id: number; name: string; code: string } | null
+  transcript: Transcript
+  at_risk: boolean
+  at_risk_reasons: HodStudentAtRiskReason[]
+}
+export interface HodDepartmentCourse {
+  id: number
+  code: string
+  name: string
+  credits: number
+  description: string | null
+  offered_seasons: string[]
+  instructor: string | null
+  instructor_id: number | null
+  is_active: boolean
+  current_enrollment: number
+  completed_count: number
+  pass_rate: number | null
+  avg_grade: number | null
+}
+
+export interface HodCourseSectionSchedule {
+  day_of_week: string
+  start_time: string
+  end_time: string
+  room: string | null
+  building: string | null
+}
+
+export interface HodCourseSectionFull {
+  section_id: number
+  section_code: string
+  instructor_name: string | null
+  capacity: number
+  enrolled_count: number
+  schedule: HodCourseSectionSchedule[]
+}
+
+export interface HodCourseRosterEntry {
+  student_id: number
+  student_number: string
+  first_name: string
+  last_name: string
+  year_level: number
+  section_code: string
+  total_grade: number | null
+  grade_letter: string | null
+  attendance_pct: number | null
+  at_risk: boolean
+}
+
+export interface HodCourseDetail {
+  id: number
+  code: string
+  name: string
+  description: string | null
+  credits: number
+  is_active: boolean
+  offered_seasons: string[]
+  department: { id: number; name: string; code: string } | null
+  instructor: {
+    id: number
+    name: string
+    title: string | null
+    specialization: string | null
+  } | null
+  semester: string | null
+  sections: HodCourseSectionFull[]
+  roster: HodCourseRosterEntry[]
+  stats: {
+    completed_count: number
+    pass_rate: number | null
+    avg_grade: number | null
+    at_risk_count: number
+  }
+}
+export interface HodScheduleEntry {
+  schedule_id: number
+  course_id: number
+  course_code: string
+  course_name: string
+  section_id: number
+  section_code: string
+  instructor_id: number | null
+  instructor_name: string | null
+  day_of_week: string
+  start_time: string
+  end_time: string
+  room: string | null
+  building: string | null
+}
+
+export interface HodDepartmentSchedule {
+  semester: string | null
+  schedule: HodScheduleEntry[]
 }

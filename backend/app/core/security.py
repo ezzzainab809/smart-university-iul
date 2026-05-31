@@ -4,7 +4,7 @@ from jose import JWTError, jwt
 from passlib.context import CryptContext
 
 from app.config import settings
-from app.core.exceptions import UnauthorizedError
+from app.core.exceptions import BadRequestError, UnauthorizedError
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
@@ -15,6 +15,29 @@ def hash_password(password: str) -> str:
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
+
+
+def validate_password_strength(password: str) -> None:
+    """Raise BadRequestError if ``password`` fails our policy.
+
+    Policy: at least 8 chars + lowercase + uppercase + digit + symbol.
+
+    Shared by admin user creation (create_student / create_professor /
+    create_dean) and the self-service change-password endpoint so the rules
+    can never drift apart between the two paths.
+    """
+    if len(password) < 8:
+        raise BadRequestError(detail="Password must be at least 8 characters.")
+    if not any(c.islower() for c in password):
+        raise BadRequestError(detail="Password must contain at least one lowercase letter.")
+    if not any(c.isupper() for c in password):
+        raise BadRequestError(detail="Password must contain at least one uppercase letter.")
+    if not any(c.isdigit() for c in password):
+        raise BadRequestError(detail="Password must contain at least one number.")
+    if not any(not c.isalnum() for c in password):
+        raise BadRequestError(
+            detail="Password must contain at least one special character (e.g. !@#$%&*)."
+        )
 
 
 def create_access_token(

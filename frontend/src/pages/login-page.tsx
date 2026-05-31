@@ -19,7 +19,6 @@ import {
   EyeOff,
 } from 'lucide-react'
 import { USE_MOCK } from '@/lib/config'
-import type { UserRole } from '@/types'
 import logo from '@/assets/iul/iul.png'
 import heroImg from '@/assets/iul/home2.jpg'
 
@@ -71,7 +70,7 @@ const ROLE_CONFIG: Record<
     subtitle: 'Oversee department faculty, courses and students.',
     icon: Building2,
     mock: { email: 'rabih.wazneh@iul.edu.lb', password: 'dh123' },
-    redirect: '/hod/dashboard',
+    redirect: '/hod/assistant',
   },
   dean: {
     title: 'Dean Portal',
@@ -80,10 +79,6 @@ const ROLE_CONFIG: Record<
     mock: { email: 'dean@iul.edu.lb', password: 'dean123' },
     redirect: '/dean/dashboard',
   },
-}
-
-function redirectFor(role: UserRole): string {
-  return ROLE_CONFIG[role as LoginRole]?.redirect ?? '/'
 }
 
 interface LoginPageProps {
@@ -135,16 +130,31 @@ export default function LoginPage({ role, isAdmin }: LoginPageProps) {
       }
 
       const data = await apiLogin(email, password)
+
+      // Enforce portal-role match: a user logging in here MUST hold the role
+      // this portal is for. Otherwise a student typing prof creds on /login
+      // would silently be redirected to the student portal, etc.
+      const portalRoleMismatch = (roles: string[]) => !roles.includes(variant)
+
       if (needsRoleSelection(data)) {
-        setPendingPick({
-          userId: data.user_id,
-          password,
-          availableRoles: data.available_roles as LoginRole[],
-        })
+        if (portalRoleMismatch(data.available_roles)) {
+          setError(`This account isn't a ${config.title.toLowerCase()} account. Please use the correct portal.`)
+          return
+        }
+        // User has multiple roles AND one of them matches this portal —
+        // auto-select that role (no picker; they came in through THIS door).
+        const picked = await apiSelectRole(data.user_id, password, variant)
+        login(picked.access_token, picked.role, picked.roles)
+        navigate(config.redirect)
+        return
+      }
+
+      if (portalRoleMismatch(data.roles)) {
+        setError(`This account isn't a ${config.title.toLowerCase()} account. Please use the correct portal.`)
         return
       }
       login(data.access_token, data.role, data.roles)
-      navigate(redirectFor(data.role))
+      navigate(config.redirect)
     } catch {
       setError('Invalid email or password. Please try again.')
     } finally {
@@ -160,7 +170,7 @@ export default function LoginPage({ role, isAdmin }: LoginPageProps) {
       const data = await apiSelectRole(pendingPick.userId, pendingPick.password, picked)
       login(data.access_token, data.role, data.roles)
       setPendingPick(null)
-      navigate(redirectFor(data.role))
+      navigate(config.redirect)
     } catch {
       setError('Could not activate that role. Please sign in again.')
       setPendingPick(null)
@@ -364,13 +374,15 @@ export default function LoginPage({ role, isAdmin }: LoginPageProps) {
                 Email Address
               </label>
               <Input
-                id="email"
+                id={`email-${variant}`}
+                name={`email-${variant}`}
                 type="email"
                 placeholder="you@iul.edu.lb"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoFocus
+                autoComplete="off"
                 className="h-11"
               />
             </div>
@@ -394,12 +406,14 @@ export default function LoginPage({ role, isAdmin }: LoginPageProps) {
               </div>
               <div className="relative">
                 <Input
-                  id="password"
+                  id={`password-${variant}`}
+                  name={`password-${variant}`}
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
+                  autoComplete="new-password"
                   className="h-11 pr-10"
                 />
                 <button
@@ -467,6 +481,7 @@ function OtherPortalLinks({ currentRole }: { currentRole: LoginRole }) {
   const links: { role: LoginRole; label: string; path: string }[] = [
     { role: 'student', label: 'Student', path: '/login' },
     { role: 'professor', label: 'Professor', path: '/professor/login' },
+    { role: 'department_head', label: 'Department Head', path: '/hod/login' },
     { role: 'admin', label: 'Admin', path: '/admin/login' },
   ]
   const others = links.filter((l) => l.role !== currentRole)

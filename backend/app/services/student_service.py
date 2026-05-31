@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NotFoundError
@@ -102,13 +102,30 @@ async def calculate_gpa(db: AsyncSession, student_id: int) -> dict:
 
 
 async def get_student_transcript(db: AsyncSession, student_id: int) -> dict:
+    # Include both:
+    #   (a) completed enrollments with a letter grade (the historical transcript)
+    #   (b) in-progress enrollments where ANY grade component has been entered
+    #       (so the current semester shows up as soon as the professor enters
+    #       a partial / attendance / final score, even before the course ends)
     rows = await db.execute(
         select(StudentEnrollment, Course)
         .join(CourseSection, CourseSection.id == StudentEnrollment.section_id)
         .join(Course, Course.id == CourseSection.course_id)
         .where(StudentEnrollment.student_id == student_id)
-        .where(StudentEnrollment.status == "completed")
-        .where(StudentEnrollment.grade != None)
+        .where(or_(
+            and_(
+                StudentEnrollment.status == "completed",
+                StudentEnrollment.grade != None,  # noqa: E711
+            ),
+            and_(
+                StudentEnrollment.status.in_(("enrolled", "in_progress")),
+                or_(
+                    StudentEnrollment.partial_grade != None,  # noqa: E711
+                    StudentEnrollment.final_grade != None,    # noqa: E711
+                    StudentEnrollment.attendance_grade != None,  # noqa: E711
+                ),
+            ),
+        ))
         .order_by(StudentEnrollment.enrolled_at.desc())
     )
 
@@ -127,18 +144,17 @@ async def get_student_transcript(db: AsyncSession, student_id: int) -> dict:
         total = (partial + (attendance or 0) + final) if (partial is not None and final is not None) else None
         letter = compute_letter_from_total(total) if total is not None else enrollment.grade
 
+        # In-progress = the row was included via branch (b) above — only some
+        # components are in and the course hasn't been finalized. These show on
+        # the transcript for visibility but don't contribute to GPA / credits.
+        is_complete = enrollment.status == "completed" and enrollment.grade is not None
+
         sem = enrollment.semester
         bucket = semesters_dict.setdefault(
             sem,
-            {"courses": [], "points": 0.0, "earned": 0, "attempted": 0},
+            {"courses": [], "points": 0.0, "earned": 0, "attempted": 0, "any_complete": False},
         )
-        grade_point = GRADE_POINTS.get(letter, 0.0)
-        weighted = grade_point * course.credits
 
-        bucket["points"] += weighted
-        bucket["attempted"] += course.credits
-        if letter != "F":
-            bucket["earned"] += course.credits
         bucket["courses"].append(
             {
                 "id": enrollment.id,
@@ -153,13 +169,23 @@ async def get_student_transcript(db: AsyncSession, student_id: int) -> dict:
                 "total_grade": total,
                 "grade": letter,
                 "status": enrollment.status,
+                "in_progress": not is_complete,
             }
         )
 
-        cum_points += weighted
-        cum_attempted += course.credits
-        if letter != "F":
-            cum_earned += course.credits
+        if is_complete:
+            grade_point = GRADE_POINTS.get(letter, 0.0)
+            weighted = grade_point * course.credits
+            bucket["points"] += weighted
+            bucket["attempted"] += course.credits
+            if letter != "F":
+                bucket["earned"] += course.credits
+            bucket["any_complete"] = True
+
+            cum_points += weighted
+            cum_attempted += course.credits
+            if letter != "F":
+                cum_earned += course.credits
 
     semesters = [
         {

@@ -625,3 +625,9 @@ def main():
 
 if __name__ == "__main__":
     main()
+# Suggested demo passwords that pass the new policy:
+hash_password("Student1!")    # for students
+hash_password("Prof1!")       # for professors — but this is 7 chars, fails length
+hash_password("Profess1!")    # bump to 9 chars
+hash_password("Admin123!")    # for admin
+hash_password("Dean1234!")    # for dean

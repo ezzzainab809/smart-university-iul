@@ -323,6 +323,33 @@ export default function HomePage() {
                   </Link>
                   <div className="h-px w-full" style={{ backgroundColor: BORDER }} />
                   <Link
+                    to="/hod/login"
+                    onClick={() => setLoginOpen(false)}
+                    className="flex items-start gap-3 px-5 py-4 transition-colors group"
+                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = BG_CREAM)}
+                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '')}
+                  >
+                    <div
+                      className="size-9 rounded-full flex items-center justify-center flex-shrink-0"
+                      style={{ border: `1px solid ${IUL_ACCENT}66`, backgroundColor: 'rgba(219,208,190,0.3)' }}
+                    >
+                      <Building2 className="size-4" style={{ color: IUL_ACCENT_DARK }} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[13px] font-semibold mb-0.5" style={{ color: IUL_NAVY }}>
+                        Department Head Portal
+                      </p>
+                      <p className="text-[11px] leading-snug" style={{ color: TEXT_MUTED }}>
+                        Oversee department faculty &amp; announcements
+                      </p>
+                    </div>
+                    <ArrowRight
+                      className="size-3.5 mt-2 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all"
+                      style={{ color: IUL_ACCENT_DARK }}
+                    />
+                  </Link>
+                  <div className="h-px w-full" style={{ backgroundColor: BORDER }} />
+                  <Link
                     to="/admin/login"
                     onClick={() => setLoginOpen(false)}
                     className="flex items-start gap-3 px-5 py-4 transition-colors group"
@@ -413,6 +440,15 @@ export default function HomePage() {
               >
                 <BookOpen className="size-4" style={{ color: IUL_ACCENT_DARK }} />
                 <span className="text-sm font-medium">Professor Portal</span>
+              </Link>
+              <Link
+                to="/hod/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-3 px-3 py-2.5 rounded-sm"
+                style={{ border: `1px solid ${BORDER}`, color: IUL_NAVY }}
+              >
+                <Building2 className="size-4" style={{ color: IUL_ACCENT_DARK }} />
+                <span className="text-sm font-medium">Department Head Portal</span>
               </Link>
               <Link
                 to="/admin/login"

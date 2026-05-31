@@ -3,11 +3,12 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, UnauthorizedError
-from app.core.security import verify_password
+from app.core.security import hash_password, validate_password_strength, verify_password
 from app.database import get_db
 from app.dependencies import get_auth_context, get_current_user, require_admin
 from app.models.user import User
 from app.schemas.auth import (
+    ChangePasswordRequest,
     RFIDAuthRequest,
     RegisterRequest,
     RoleSelectionResponse,
@@ -117,3 +118,26 @@ async def rfid_login(data: RFIDAuthRequest, db: AsyncSession = Depends(get_db)):
 @router.get("/me", response_model=UserResponse)
 async def get_me(current_user: User = Depends(get_current_user)):
     return _to_user_response(current_user)
+@router.post("/change-password")
+async def change_password(
+    data: ChangePasswordRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Change the authenticated user's password. Verifies the current one,
+    enforces strength rules, and stores a fresh bcrypt hash."""
+    if not verify_password(data.current_password, user.hashed_password):
+        raise UnauthorizedError(detail="Current password is incorrect.")
+
+    # Shared rules: ≥8 chars + at least one letter + at least one number.
+    # Same helper is called from admin create_student / create_professor /
+    # create_dean, so the policy can never drift between paths.
+    validate_password_strength(data.new_password)
+
+    if data.new_password == data.current_password:
+        raise BadRequestError(detail="New password must be different from the current one.")
+
+    user.hashed_password = hash_password(data.new_password)
+    await db.commit()
+    return {"success": True, "message": "Password updated."}
+

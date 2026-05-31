@@ -35,3 +35,4 @@ export const getMe = async (): Promise<User> => {
   const { data } = await client.get<User>('/api/auth/me')
   return data
 }
+

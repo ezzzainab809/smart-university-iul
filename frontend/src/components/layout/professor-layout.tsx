@@ -5,7 +5,7 @@ import {
   AlertCircle, AlertTriangle, Bell, BookOpen, Calendar,
   CheckCircle2, Circle, Clock, Info,
   LayoutGrid, LogOut, Menu, X, UserCheck,
-  Sparkles, ClipboardList, FileText
+  Sparkles, ClipboardList, FileText, KeyRound
 
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
@@ -74,6 +74,7 @@ const NAV = [
   { to: '/professor/attendance', icon: UserCheck, label: 'Take Attendance' },
   { to: '/professor/exams', icon: ClipboardList, label: 'Exams' },
   { to: '/professor/materials', icon: FileText, label: 'Materials' },
+  { to: '/professor/account', icon: KeyRound, label: 'Account' },
 ]
 
 
