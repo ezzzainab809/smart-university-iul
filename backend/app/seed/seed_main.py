@@ -58,33 +58,72 @@ async def seed():
             return
 
         print("Seeding faculties...")
+        # The nine faculties of the Islamic University of Lebanon (IUL).
+        # The first three carry the demo departments/dean below, so their
+        # order must stay fixed (indices 0, 1, 2 are referenced afterwards).
         faculties = [
             Faculty(
-                name="Faculty of Engineering and Technology",
-                code="FET",
-                description="Faculty of Engineering and Technology",
-                established_year=1990,
+                name="Faculty of Engineering",
+                code="ENG",
+                description="Faculty of Engineering",
+                established_year=1996,
             ),
             Faculty(
-                name="Faculty of Sciences",
-                code="FS",
-                description="Faculty of Sciences",
-                established_year=1985,
+                name="Faculty of Sciences and Arts",
+                code="FSA",
+                description="Faculty of Sciences and Arts",
+                established_year=1996,
             ),
             Faculty(
-                name="Faculty of Business and Management",
-                code="FBM",
-                description="Faculty of Business and Management",
-                established_year=1995,
+                name="Faculty of Economics and Business Administration",
+                code="FEBA",
+                description="Faculty of Economics and Business Administration",
+                established_year=1996,
+            ),
+            Faculty(
+                name="Faculty of Public Health",
+                code="FPH",
+                description="Faculty of Public Health",
+                established_year=1996,
+            ),
+            Faculty(
+                name="Faculty of Law",
+                code="FL",
+                description="Faculty of Law",
+                established_year=1996,
+            ),
+            Faculty(
+                name="Faculty of Political, Administrative and Diplomatic Sciences",
+                code="FPADS",
+                description="Faculty of Political, Administrative and Diplomatic Sciences",
+                established_year=1996,
+            ),
+            Faculty(
+                name="Faculty of Islamic Studies",
+                code="FIS",
+                description="Faculty of Islamic Studies",
+                established_year=1996,
+            ),
+            Faculty(
+                name="Faculty of Letters and Human Sciences",
+                code="FLHS",
+                description="Faculty of Letters and Human Sciences",
+                established_year=1996,
+            ),
+            Faculty(
+                name="Faculty of Tourism Sciences",
+                code="FTS",
+                description="Faculty of Tourism Sciences",
+                established_year=1996,
             ),
         ]
         db.add_all(faculties)
         await db.flush()
 
         print("Seeding departments...")
-        fet = faculties[0]
-        fs = faculties[1]
-        fbm = faculties[2]
+        fet = faculties[0]   # Faculty of Engineering — holds CCE, EE, ME + the dean
+        fs = faculties[1]    # Faculty of Sciences and Arts — holds CS
+        fbm = faculties[2]   # Faculty of Economics and Business Administration — holds BA
 
         departments = [
             Department(

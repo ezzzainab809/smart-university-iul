@@ -1,7 +1,7 @@
 """Dean routes."""
 
 from typing import Optional
-
+from pydantic import BaseModel
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,7 +10,6 @@ from app.dependencies import get_current_dean
 from app.models.dean import Dean
 from app.services.dean_service import (
     assign_department_head,
-    create_department,
     create_faculty_announcement,
     get_faculty_department_heads,
     get_faculty_departments,
@@ -80,8 +79,36 @@ async def assign_department_head_endpoint(
     dean: Dean = Depends(get_current_dean),
     db: AsyncSession = Depends(get_db),
 ):
-    """Assign a department head to a department."""
-    return await assign_department_head(db, department_id, dept_head_id)
+    """Reassign an existing department head to this department."""
+    return await assign_department_head(
+        db, department_id, dept_head_id, faculty_id=dean.faculty_id,
+    )
+
+
+@router.delete("/faculty/departments/{department_id}/head")
+async def vacate_department_head_endpoint(
+    department_id: int,
+    dean: Dean = Depends(get_current_dean),
+    db: AsyncSession = Depends(get_db),
+):
+    """Clear the department's head (vacate)."""
+    from app.services.dean_service import vacate_department_head
+    return await vacate_department_head(db, dean.faculty_id, department_id)
+
+
+@router.post("/faculty/departments/{department_id}/head/promote")
+async def promote_professor_to_head_endpoint(
+    department_id: int,
+    professor_id: int,
+    dean: Dean = Depends(get_current_dean),
+    db: AsyncSession = Depends(get_db),
+):
+    """Promote an existing professor of this department to be its HoD."""
+    from app.services.dean_service import promote_professor_to_head
+    return await promote_professor_to_head(
+        db, dean.faculty_id, department_id, professor_id,
+    )
+
 
 
 @router.post("/faculty/announcements")
@@ -98,15 +125,84 @@ async def create_faculty_announcement_endpoint(
     )
 
 
+class CreateDepartmentRequest(BaseModel):
+    name: str
+    code: str
+    description: str | None = None
+    head_dept_head_id: int | None = None
+    head_professor_id: int | None = None
+
+
 @router.post("/faculty/departments")
 async def create_department_endpoint(
-    name: str,
-    code: str,
-    description: Optional[str] = None,
+    data: CreateDepartmentRequest,
     dean: Dean = Depends(get_current_dean),
     db: AsyncSession = Depends(get_db),
 ):
-    """Create a new department under the faculty."""
-    return await create_department(
-        db, dean.faculty_id, name, code, description
+    """Create a new department in this faculty WITH a founding HoD."""
+    from app.services.dean_service import create_department_for_dean
+    return await create_department_for_dean(
+        db, dean.faculty_id,
+        name=data.name, code=data.code, description=data.description,
+        head_dept_head_id=data.head_dept_head_id,
+        head_professor_id=data.head_professor_id,
     )
+
+
+@router.delete("/faculty/departments/{department_id}")
+async def delete_department_endpoint(
+    department_id: int,
+    dean: Dean = Depends(get_current_dean),
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete a department from this faculty. Fails if it still has
+    students, professors, or courses. Deletes its HoD row too."""
+    from app.services.dean_service import delete_department_for_dean
+    return await delete_department_for_dean(db, dean.faculty_id, department_id)
+
+
+@router.get("/faculty/professors")
+async def get_faculty_professors_endpoint(
+    dean: Dean = Depends(get_current_dean),
+    db: AsyncSession = Depends(get_db),
+):
+    """All professors in this faculty (any dept). Used to seed pickers."""
+    from app.services.dean_service import get_faculty_professors
+    professors = await get_faculty_professors(db, dean.faculty_id)
+    return {"professors": professors}
+@router.get("/departments/{department_id}")
+async def get_department_detail_endpoint(
+    department_id: int,
+    dean: Dean = Depends(get_current_dean),
+    db: AsyncSession = Depends(get_db),
+):
+    """Per-dept detail: HoD + stats + professors + at-risk roster."""
+    from app.services.dean_service import get_department_detail_for_dean
+    return await get_department_detail_for_dean(db, dean.faculty_id, department_id)
+@router.get("/faculty/schedule")
+async def get_faculty_schedule_endpoint(
+    dean: Dean = Depends(get_current_dean),
+    db: AsyncSession = Depends(get_db),
+):
+    """Weekly schedule for every section in this faculty's current semester."""
+    from app.services.dean_service import get_faculty_schedule
+    return await get_faculty_schedule(db, dean.faculty_id)
+
+
+@router.get("/faculty/exams")
+async def get_faculty_exams_endpoint(
+    when: str = "all",
+    course_code: str | None = None,
+    department_code: str | None = None,
+    exam_type: str | None = None,
+    dean: Dean = Depends(get_current_dean),
+    db: AsyncSession = Depends(get_db),
+):
+    """All exams scheduled across the faculty."""
+    from app.services.dean_service import get_faculty_exams
+    exams = await get_faculty_exams(
+        db, dean.faculty_id, when=when,
+        course_code=course_code, department_code=department_code,
+        exam_type=exam_type,
+    )
+    return {"exams": exams}

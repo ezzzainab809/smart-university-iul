@@ -14,25 +14,25 @@ import type {
 
 // Shared editorial palette (matches dashboard + AI page)
 const C = {
-  bgPage: '#f5efe1',
-  bgCard: '#ffffff',
-  bgCardSoft: '#fbf7ec',
-  border: '#e0d4b8',
-  borderSoft: '#eee8d8',
-  navy: '#2f3d4d',
-  navyDark: '#1f2a38',
-  navySoft: '#4d6b80',
-  gold: '#b8946c',
-  textBody: '#3f4a59',
-  textMuted: '#8a8270',
+  bgPage: 'var(--iul-bg-page)',
+  bgCard: 'var(--iul-bg-card)',
+  bgCardSoft: 'var(--iul-bg-card-soft)',
+  border: 'var(--iul-border)',
+  borderSoft: 'var(--iul-border-soft)',
+  navy: 'var(--iul-navy)',
+  navyDark: 'var(--iul-navy-dark)',
+  navySoft: 'var(--iul-navy-soft)',
+  gold: 'var(--iul-gold)',
+  textBody: 'var(--iul-text-body)',
+  textMuted: 'var(--iul-text-muted)',
   success: '#3a7a4f',
 } as const
 
 type Accent = { color: string; bg: string; tint: string; gradFrom: string; gradTo: string }
-const ACCENT_NAVY: Accent = { color: '#3a5572', bg: 'rgba(58, 85, 114, 0.12)',  tint: 'rgba(58, 85, 114, 0.04)',  gradFrom: '#3a5572', gradTo: '#5a7593' }
-const ACCENT_GOLD: Accent = { color: '#b8946c', bg: 'rgba(184, 148, 108, 0.16)', tint: 'rgba(184, 148, 108, 0.06)', gradFrom: '#b8946c', gradTo: '#d4b08a' }
-const ACCENT_SAGE: Accent = { color: '#7a8b6e', bg: 'rgba(122, 139, 110, 0.15)', tint: 'rgba(122, 139, 110, 0.05)', gradFrom: '#7a8b6e', gradTo: '#97a98b' }
-const ACCENT_CLAY: Accent = { color: '#b06848', bg: 'rgba(176, 104, 72, 0.14)',  tint: 'rgba(176, 104, 72, 0.05)',  gradFrom: '#b06848', gradTo: '#c98669' }
+const ACCENT_NAVY: Accent = { color: 'var(--iul-acc-navy)', bg: 'rgba(58, 85, 114, 0.12)',  tint: 'rgba(58, 85, 114, 0.04)',  gradFrom: '#3a5572', gradTo: '#5a7593' }
+const ACCENT_GOLD: Accent = { color: 'var(--iul-acc-gold)', bg: 'rgba(184, 148, 108, 0.16)', tint: 'rgba(184, 148, 108, 0.06)', gradFrom: '#b8946c', gradTo: '#d4b08a' }
+const ACCENT_SAGE: Accent = { color: 'var(--iul-acc-sage)', bg: 'rgba(122, 139, 110, 0.15)', tint: 'rgba(122, 139, 110, 0.05)', gradFrom: '#7a8b6e', gradTo: '#97a98b' }
+const ACCENT_CLAY: Accent = { color: 'var(--iul-acc-clay)', bg: 'rgba(176, 104, 72, 0.14)',  tint: 'rgba(176, 104, 72, 0.05)',  gradFrom: '#b06848', gradTo: '#c98669' }
 const ACCENTS: Accent[] = [ACCENT_NAVY, ACCENT_GOLD, ACCENT_SAGE, ACCENT_CLAY]
 
 function pickAccent(i: number): Accent {
@@ -171,7 +171,7 @@ function CourseCard({
       </button>
 
       <Link
-        to={`/professor/courses/${course.id}/students?semester=${encodeURIComponent(course.offered_seasons[0] ?? '')}`}
+        to={`/courses/${course.id}/students?semester=${encodeURIComponent(course.offered_seasons[0] ?? '')}`}
         className="block p-5"
       >
         {/* Icon tile */}

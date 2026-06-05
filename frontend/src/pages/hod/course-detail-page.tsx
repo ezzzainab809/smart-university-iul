@@ -7,25 +7,25 @@ import { useCourseDetail } from '@/hooks/queries/use_hod_queries'
 import type { HodCourseRosterEntry, HodCourseSectionFull } from '@/types'
 
 const C = {
-  bgPage: '#f5efe1',
-  bgCard: '#ffffff',
-  bgCardSoft: '#fbf7ec',
-  border: '#e0d4b8',
-  borderSoft: '#eee8d8',
-  navy: '#2f3d4d',
-  navyDark: '#1f2a38',
-  navySoft: '#4d6b80',
-  gold: '#b8946c',
-  goldDark: '#9a7a55',
-  textBody: '#3f4a59',
-  textMuted: '#8a8270',
+  bgPage: 'var(--iul-bg-page)',
+  bgCard: 'var(--iul-bg-card)',
+  bgCardSoft: 'var(--iul-bg-card-soft)',
+  border: 'var(--iul-border)',
+  borderSoft: 'var(--iul-border-soft)',
+  navy: 'var(--iul-navy)',
+  navyDark: 'var(--iul-navy-dark)',
+  navySoft: 'var(--iul-navy-soft)',
+  gold: 'var(--iul-gold)',
+  goldDark: 'var(--iul-gold-dark)',
+  textBody: 'var(--iul-text-body)',
+  textMuted: 'var(--iul-text-muted)',
 } as const
 
 type Accent = { color: string; bg: string; tint: string }
-const ACCENT_NAVY: Accent = { color: '#3a5572', bg: 'rgba(58, 85, 114, 0.12)',  tint: 'rgba(58, 85, 114, 0.05)' }
-const ACCENT_GOLD: Accent = { color: '#b8946c', bg: 'rgba(184, 148, 108, 0.16)', tint: 'rgba(184, 148, 108, 0.06)' }
-const ACCENT_SAGE: Accent = { color: '#7a8b6e', bg: 'rgba(122, 139, 110, 0.15)', tint: 'rgba(122, 139, 110, 0.05)' }
-const ACCENT_CLAY: Accent = { color: '#b06848', bg: 'rgba(176, 104, 72, 0.14)',  tint: 'rgba(176, 104, 72, 0.05)' }
+const ACCENT_NAVY: Accent = { color: 'var(--iul-acc-navy)', bg: 'rgba(58, 85, 114, 0.12)',  tint: 'rgba(58, 85, 114, 0.05)' }
+const ACCENT_GOLD: Accent = { color: 'var(--iul-acc-gold)', bg: 'rgba(184, 148, 108, 0.16)', tint: 'rgba(184, 148, 108, 0.06)' }
+const ACCENT_SAGE: Accent = { color: 'var(--iul-acc-sage)', bg: 'rgba(122, 139, 110, 0.15)', tint: 'rgba(122, 139, 110, 0.05)' }
+const ACCENT_CLAY: Accent = { color: 'var(--iul-acc-clay)', bg: 'rgba(176, 104, 72, 0.14)',  tint: 'rgba(176, 104, 72, 0.05)' }
 
 function fmtTime(t: string): string {
   return t.length >= 5 ? t.slice(0, 5) : t
@@ -123,7 +123,7 @@ export default function HodCourseDetailPage() {
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px]" style={{ color: C.textMuted }}>
                 {course.instructor ? (
                   <Link
-                    to={`/hod/professors/${course.instructor.id}`}
+                    to={`/professors/${course.instructor.id}`}
                     className="flex items-center gap-1.5 hover:underline"
                     style={{ color: C.navySoft, fontWeight: 600 }}
                   >
@@ -224,7 +224,7 @@ export default function HodCourseDetailPage() {
 function BackLink() {
   return (
     <Link
-      to="/hod/courses"
+      to="/courses"
       className="inline-flex items-center gap-2 text-[12px] font-semibold transition-colors hover:opacity-70"
       style={{ color: C.navySoft }}
     >
@@ -324,7 +324,7 @@ function RosterRow({ r }: { r: HodCourseRosterEntry }) {
   const accent = gradeAccent(r.grade_letter)
   return (
     <Link
-      to={`/hod/students/${r.student_id}`}
+      to={`/students/${r.student_id}`}
       className="group block rounded-xl p-3.5 transition-all hover:-translate-y-0.5 hover:shadow-md"
       style={{ backgroundColor: C.bgCard, border: `1px solid ${C.border}` }}
     >

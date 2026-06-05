@@ -2,22 +2,42 @@ import { useState, useEffect } from 'react'
 import {
   useAdminStudents, useDepartments, useCreateStudent, useUpdateStudent,
 } from '@/hooks/queries/use-admin-queries'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Badge } from '@/components/ui/badge'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog'
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table'
-import { Plus, Pencil, Search, CheckCircle2 } from 'lucide-react'
+import { Plus, Pencil, Search, CheckCircle2, Users, UserCheck, GraduationCap, Building2, Hash, Phone, Calendar } from 'lucide-react'
 import type {
   AdminStudent, StudentCreatePayload, StudentUpdatePayload,
   AcademicStatus, Gender,
 } from '@/types'
+
+// ─── Theme tokens ─────────────────────────────────────────────────────────────
+const NAVY = 'var(--iul-navy)'
+const NAVY_DARK = 'var(--iul-navy-dark)'
+const NAVY_SOFT = 'var(--iul-navy-soft)'
+const GOLD = 'var(--iul-gold)'
+const BORDER = 'var(--iul-border)'
+const CARD = 'var(--iul-bg-card)'
+const CARD_SOFT = 'var(--iul-bg-card-soft)'
+const TEXT_MUTED = 'var(--iul-text-muted)'
+const GREEN = '#3f7355'
+const STEEL = '#4d6b80'
+const CLAY = '#b06848'
+const RED = '#c0392b'
+const tint = (accent: string, pct = 14) => `color-mix(in srgb, ${accent} ${pct}%, ${CARD})`
+
+const STATUS_ACCENT: Record<string, string> = {
+  active: GREEN,
+  graduated: STEEL,
+  on_leave: GOLD,
+  suspended: CLAY,
+  withdrawn: RED,
+}
+const statusAccent = (s: AcademicStatus | null) => (s ? STATUS_ACCENT[s] ?? NAVY_SOFT : NAVY_SOFT)
+const initialsOf = (a: string, b: string) => `${a?.[0] ?? ''}${b?.[0] ?? ''}`.toUpperCase()
 
 const ACADEMIC_STATUSES: AcademicStatus[] = [
   'active', 'on_leave', 'suspended', 'graduated', 'withdrawn',
@@ -39,17 +59,6 @@ const emptyCreate: StudentCreatePayload = {
   date_of_birth: null,
   expected_graduation_year: null,
   gender: null,
-}
-
-const statusBadgeVariant = (s: AcademicStatus | null) => {
-  switch (s) {
-    case 'active': return 'default'
-    case 'graduated': return 'secondary'
-    case 'on_leave': return 'outline'
-    case 'suspended':
-    case 'withdrawn': return 'destructive'
-    default: return 'outline'
-  }
 }
 
 const UNIVERSITY_EMAIL_DOMAIN = '@iul.edu.lb'
@@ -221,7 +230,7 @@ export default function StudentsAdminPage() {
         const payload: StudentUpdatePayload = {
           first_name: form.first_name,
           last_name: form.last_name,
-          student_number: form.student_number,
+          student_number: form.student_number ?? undefined,
           enrollment_year: form.enrollment_year,
           department_id: form.department_id,
           degree_plan_id: form.degree_plan_id,
@@ -256,20 +265,57 @@ export default function StudentsAdminPage() {
           <span className="text-sm font-medium">{successMessage}</span>
         </div>
       )}
-      <div className="max-w-6xl mx-auto px-6 py-6">
-        <div className="flex items-center justify-between mb-6">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        {/* Header */}
+        <div className="flex items-end justify-between gap-3 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Students</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">Manage student records</p>
+            <span
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] tracking-[0.22em] uppercase font-semibold mb-3"
+              style={{ color: GOLD, backgroundColor: CARD, border: `1px solid ${BORDER}` }}
+            >
+              <span className="size-1.5 rounded-full" style={{ backgroundColor: GOLD }} />
+              Directory
+            </span>
+            <h1 className="font-serif" style={{ fontSize: 'clamp(1.75rem, 3vw, 2.25rem)', color: NAVY_DARK, lineHeight: 1.1 }}>
+              <span className="italic" style={{ color: GOLD }}>Students</span>
+            </h1>
+            <p className="text-sm mt-1" style={{ color: TEXT_MUTED }}>Manage student records</p>
           </div>
-          <Button onClick={openCreate} className="gap-2">
+          <button
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-lg text-[13px] font-semibold text-white transition-all hover:shadow-md hover:-translate-y-0.5 flex-shrink-0"
+            style={{ background: `linear-gradient(135deg, ${NAVY}, ${NAVY_SOFT})` }}
+          >
             <Plus className="size-4" /> Add Student
-          </Button>
+          </button>
         </div>
 
-        <div className="flex gap-3 mb-4">
+        {/* Stat strip */}
+        <div className="grid grid-cols-3 gap-3 mb-6">
+          {[
+            { icon: Users, label: 'Total', value: students.length, accent: STEEL },
+            { icon: UserCheck, label: 'Active', value: students.filter((s) => s.academic_status === 'active').length, accent: GREEN },
+            { icon: GraduationCap, label: 'Graduated', value: students.filter((s) => s.academic_status === 'graduated').length, accent: GOLD },
+          ].map(({ icon: Icon, label, value, accent }) => (
+            <div key={label} className="relative rounded-2xl p-4 overflow-hidden" style={{ backgroundColor: CARD, border: `1px solid ${BORDER}`, boxShadow: '0 1px 3px rgba(31,42,56,0.04)' }}>
+              <span className="absolute top-0 left-0 right-0 h-0.5" style={{ background: `linear-gradient(90deg, ${accent}, transparent)` }} />
+              <div className="flex items-center gap-3">
+                <div className="size-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: tint(accent, 16), color: accent }}>
+                  <Icon className="size-5" />
+                </div>
+                <div>
+                  <p className="text-2xl font-serif leading-none" style={{ color: NAVY_DARK }}>{value}</p>
+                  <p className="text-[10px] tracking-[0.16em] uppercase font-semibold mt-1" style={{ color: TEXT_MUTED }}>{label}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Search + filter */}
+        <div className="flex flex-col sm:flex-row gap-3 mb-5">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4" style={{ color: TEXT_MUTED }} />
             <Input
               placeholder="Search by student number..."
               value={search}
@@ -279,10 +325,9 @@ export default function StudentsAdminPage() {
           </div>
           <select
             value={departmentFilter}
-            onChange={(e) => setDepartmentFilter(
-              e.target.value === 'all' ? 'all' : Number(e.target.value),
-            )}
-            className="h-9 border border-input rounded-md px-3 text-sm bg-background min-w-[200px]"
+            onChange={(e) => setDepartmentFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+            className="h-9 rounded-lg px-3 text-sm min-w-[200px]"
+            style={{ backgroundColor: CARD, border: `1px solid ${BORDER}`, color: NAVY_DARK }}
           >
             <option value="all">All departments</option>
             {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -290,50 +335,61 @@ export default function StudentsAdminPage() {
         </div>
 
         {isLoading ? (
-          <div className="space-y-2">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-28 w-full rounded-2xl" />)}</div>
+        ) : filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center text-center rounded-2xl py-16 px-6" style={{ backgroundColor: CARD, border: `1px solid ${BORDER}` }}>
+            <div className="size-12 rounded-full flex items-center justify-center mb-4" style={{ backgroundColor: CARD_SOFT }}>
+              <Users className="size-6" style={{ color: NAVY_SOFT }} />
+            </div>
+            <p className="text-sm font-semibold" style={{ color: NAVY_DARK }}>No students found</p>
+            <p className="text-xs mt-1" style={{ color: TEXT_MUTED }}>Try a different search or filter.</p>
+          </div>
         ) : (
-          <Card>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Student #</TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Department</TableHead>
-                  <TableHead>Year</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
-                      No students found.
-                    </TableCell>
-                  </TableRow>
-                ) : filtered.map((s) => (
-                  <TableRow key={s.id}>
-                    <TableCell className="font-mono font-semibold text-primary">{s.student_number}</TableCell>
-                    <TableCell>{s.first_name} {s.last_name}</TableCell>
-                    <TableCell>{s.department_name ?? '—'}</TableCell>
-                    <TableCell>{s.enrollment_year}</TableCell>
-                    <TableCell>
-                      <Badge variant={statusBadgeVariant(s.academic_status)}>
-                        {s.academic_status ?? 'unknown'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{s.phone_number ?? '—'}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="icon-xs" onClick={() => openEdit(s)}>
-                        <Pencil className="size-3.5" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {filtered.map((s) => {
+              const acc = statusAccent(s.academic_status)
+              return (
+                <div
+                  key={s.id}
+                  className="group relative rounded-2xl p-4 pl-5 overflow-hidden transition-all duration-300 hover:-translate-y-0.5"
+                  style={{ backgroundColor: CARD, border: `1px solid ${BORDER}`, boxShadow: '0 1px 3px rgba(31,42,56,0.04)' }}
+                  onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 16px 34px -18px rgba(31,42,56,0.3)'; e.currentTarget.style.borderColor = tint(acc, 55) }}
+                  onMouseLeave={(e) => { e.currentTarget.style.boxShadow = '0 1px 3px rgba(31,42,56,0.04)'; e.currentTarget.style.borderColor = BORDER }}
+                >
+                  <span className="absolute top-0 left-0 h-full w-1.5" style={{ background: `linear-gradient(to bottom, ${acc}, ${tint(acc, 60)})` }} />
+                  <div className="flex items-start gap-3.5">
+                    <div className="size-12 rounded-full flex items-center justify-center flex-shrink-0 text-white font-semibold text-sm" style={{ background: `linear-gradient(135deg, ${NAVY}, ${NAVY_SOFT})` }}>
+                      {initialsOf(s.first_name, s.last_name)}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-serif text-base truncate" style={{ color: NAVY_DARK }}>{s.first_name} {s.last_name}</h3>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full" style={{ color: acc, backgroundColor: tint(acc, 16) }}>
+                          {(s.academic_status ?? 'unknown').replace('_', ' ')}
+                        </span>
+                      </div>
+                      <p className="inline-flex items-center gap-1 text-[12px] font-mono font-bold mt-0.5" style={{ color: GOLD }}>
+                        <Hash className="size-3" />{s.student_number}
+                      </p>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs" style={{ color: TEXT_MUTED }}>
+                        <span className="inline-flex items-center gap-1.5"><Building2 className="size-3.5" style={{ color: NAVY_SOFT }} />{s.department_name ?? '—'}</span>
+                        <span className="inline-flex items-center gap-1.5"><Calendar className="size-3.5" style={{ color: NAVY_SOFT }} />{s.enrollment_year}</span>
+                        {s.phone_number && <span className="inline-flex items-center gap-1.5"><Phone className="size-3.5" style={{ color: NAVY_SOFT }} />{s.phone_number}</span>}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => openEdit(s)}
+                      className="size-8 rounded-lg inline-flex items-center justify-center flex-shrink-0 transition-colors"
+                      style={{ color: NAVY_SOFT, backgroundColor: CARD_SOFT, border: `1px solid ${BORDER}` }}
+                      title="Edit student"
+                    >
+                      <Pencil className="size-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
         )}
 
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -503,6 +559,7 @@ export default function StudentsAdminPage() {
               <Button
                 onClick={() => void handleSubmit()}
                 disabled={createMut.isPending || updateMut.isPending}
+                style={{ background: `linear-gradient(135deg, ${NAVY}, ${NAVY_SOFT})`, color: '#fff' }}
               >
                 {editing ? 'Update' : 'Create'}
               </Button>

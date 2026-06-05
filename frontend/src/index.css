@@ -35,6 +35,59 @@
   --radius-2xl: 1rem;
 }
 
+/* ── IUL portal theme tokens (light) ──────────────────────────────────────
+   Used by inline styles across the dean/HoD/professor portals via var().
+   Dark overrides live in the .dark block below, so toggling the theme
+   re-colours every portal surface automatically. */
+:root {
+  --iul-bg-page: #f5efe1;
+  --iul-bg-card: #ffffff;
+  --iul-bg-card-soft: #fbf7ec;
+  --iul-bg-hover: rgba(47, 61, 77, 0.06);
+  --iul-border: #e0d4b8;
+  --iul-border-soft: #eee8d8;
+  --iul-navy: #2f3d4d;
+  --iul-navy-dark: #1f2a38;   /* heading / strong text role */
+  --iul-navy-soft: #4d6b80;
+  --iul-sand: #dbd0be;
+  --iul-gold: #b8946c;
+  --iul-gold-dark: #9a7a55;
+  --iul-text: #1f2a38;
+  --iul-text-body: #3f4a59;
+  --iul-text-muted: #8a8270;
+  --iul-user-bubble: #1f2a38;
+  --iul-ai-bubble: #ffffff;
+  /* Accent hues (solid colour role — text/icons/strips) */
+  --iul-acc-navy: #3a5572;
+  --iul-acc-gold: #b8946c;
+  --iul-acc-sage: #7a8b6e;
+  --iul-acc-clay: #b06848;
+}
+
+.dark {
+  --iul-bg-page: #0e151d;
+  --iul-bg-card: #18222e;
+  --iul-bg-card-soft: #1f2a36;
+  --iul-bg-hover: rgba(255, 255, 255, 0.06);
+  --iul-border: #2c3a48;
+  --iul-border-soft: #243140;
+  --iul-navy: #5e7d96;        /* lifted so gradients/icons stay visible on dark */
+  --iul-navy-dark: #e8eef4;   /* heading text becomes light on dark */
+  --iul-navy-soft: #6d8ba3;
+  --iul-sand: #cbb999;
+  --iul-gold: #c9a878;
+  --iul-gold-dark: #d8bd8e;
+  --iul-text: #e8eef4;
+  --iul-text-body: #c3ccd6;
+  --iul-text-muted: #8d9aa8;
+  --iul-user-bubble: #2f4a63;
+  --iul-ai-bubble: #1f2a36;
+  --iul-acc-navy: #6f93b3;
+  --iul-acc-gold: #cdab80;
+  --iul-acc-sage: #9fb18f;
+  --iul-acc-clay: #cf8a6a;
+}
+
 .dark {
   --color-background: hsl(222.2 84% 4.9%);
   --color-foreground: hsl(210 40% 98%);

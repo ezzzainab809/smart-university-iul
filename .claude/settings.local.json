@@ -5,7 +5,9 @@
       "Bash(alembic upgrade:*)",
       "Bash(alembic stamp:*)",
       "Bash(python -c ':*)",
-      "Bash(uvicorn app.main:app:*)"
+      "Bash(uvicorn app.main:app:*)",
+      "WebFetch(domain:www.iul.edu.lb)",
+      "PowerShell($dir = \"c:\\\\Users\\\\user\\\\Documents\\\\GitHub\\\\smart-university\\\\frontend\\\\src\\\\assets\\\\iul\"; Move-Item -Force \"$dir\\\\_candidates\\\\c-18125425.jpg\" \"$dir\\\\campus-hero.jpg\"; Remove-Item -Force \"$dir\\\\graduate-portal.jpg\" -ErrorAction SilentlyContinue; Remove-Item -Recurse -Force \"$dir\\\\_candidates\"; Get-ChildItem \"$dir\\\\campus-hero.jpg\" | Select-Object Name,Length)"
     ]
   }
 }

@@ -5,17 +5,17 @@ import type { ProfessorScheduleEntry, DayOfWeek } from '@/types'
 
 // Shared editorial palette
 const C = {
-  bgPage: '#f5efe1',
-  bgCard: '#ffffff',
-  bgCardSoft: '#fbf7ec',
-  border: '#e0d4b8',
-  borderSoft: '#eee8d8',
-  navy: '#2f3d4d',
-  navyDark: '#1f2a38',
-  navySoft: '#4d6b80',
-  gold: '#b8946c',
-  textBody: '#3f4a59',
-  textMuted: '#8a8270',
+  bgPage: 'var(--iul-bg-page)',
+  bgCard: 'var(--iul-bg-card)',
+  bgCardSoft: 'var(--iul-bg-card-soft)',
+  border: 'var(--iul-border)',
+  borderSoft: 'var(--iul-border-soft)',
+  navy: 'var(--iul-navy)',
+  navyDark: 'var(--iul-navy-dark)',
+  navySoft: 'var(--iul-navy-soft)',
+  gold: 'var(--iul-gold)',
+  textBody: 'var(--iul-text-body)',
+  textMuted: 'var(--iul-text-muted)',
 } as const
 
 type Accent = { color: string; bg: string; tint: string; gradFrom: string; gradTo: string }

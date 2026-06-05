@@ -10,19 +10,19 @@ import type { ProfAtRiskStudent } from '@/types'
 
 // ─── Palette (matches AI assistant page) ────────────────────────────────────
 const C = {
-  bgPage: '#f5efe1',
-  bgCard: '#ffffff',
-  bgCardSoft: '#fbf7ec',
-  border: '#e0d4b8',
-  borderSoft: '#eee8d8',
-  navy: '#2f3d4d',
-  navyDark: '#1f2a38',
-  navySoft: '#4d6b80',
-  sand: '#dbd0be',
-  gold: '#b8946c',
-  text: '#1f2a38',
-  textBody: '#3f4a59',
-  textMuted: '#8a8270',
+  bgPage: 'var(--iul-bg-page)',
+  bgCard: 'var(--iul-bg-card)',
+  bgCardSoft: 'var(--iul-bg-card-soft)',
+  border: 'var(--iul-border)',
+  borderSoft: 'var(--iul-border-soft)',
+  navy: 'var(--iul-navy)',
+  navyDark: 'var(--iul-navy-dark)',
+  navySoft: 'var(--iul-navy-soft)',
+  sand: 'var(--iul-sand)',
+  gold: 'var(--iul-gold)',
+  text: 'var(--iul-text)',
+  textBody: 'var(--iul-text-body)',
+  textMuted: 'var(--iul-text-muted)',
   danger: '#c0392b',
   dangerSoft: '#fde8e5',
   success: '#3a7a4f',
@@ -32,10 +32,10 @@ const C = {
 // Per-action color themes — keep them tonal so they extend the cream + navy +
 // gold palette without going off-brand.
 type Accent = { color: string; bg: string; tint: string }
-const ACCENT_NAVY: Accent = { color: '#3a5572', bg: 'rgba(58, 85, 114, 0.12)', tint: 'rgba(58, 85, 114, 0.05)' }
-const ACCENT_GOLD: Accent = { color: '#b8946c', bg: 'rgba(184, 148, 108, 0.16)', tint: 'rgba(184, 148, 108, 0.07)' }
-const ACCENT_SAGE: Accent = { color: '#7a8b6e', bg: 'rgba(122, 139, 110, 0.15)', tint: 'rgba(122, 139, 110, 0.06)' }
-const ACCENT_CLAY: Accent = { color: '#b06848', bg: 'rgba(176, 104, 72, 0.14)', tint: 'rgba(176, 104, 72, 0.06)' }
+const ACCENT_NAVY: Accent = { color: 'var(--iul-acc-navy)', bg: 'rgba(58, 85, 114, 0.12)', tint: 'rgba(58, 85, 114, 0.05)' }
+const ACCENT_GOLD: Accent = { color: 'var(--iul-acc-gold)', bg: 'rgba(184, 148, 108, 0.16)', tint: 'rgba(184, 148, 108, 0.07)' }
+const ACCENT_SAGE: Accent = { color: 'var(--iul-acc-sage)', bg: 'rgba(122, 139, 110, 0.15)', tint: 'rgba(122, 139, 110, 0.06)' }
+const ACCENT_CLAY: Accent = { color: 'var(--iul-acc-clay)', bg: 'rgba(176, 104, 72, 0.14)', tint: 'rgba(176, 104, 72, 0.06)' }
 
 function greeting(): string {
   const h = new Date().getHours()
@@ -144,28 +144,28 @@ export default function ProfessorDashboard() {
           <SectionHeader icon={Sparkles} label="Quick actions" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <QuickAction
-              to="/professor/attendance"
+              to="/attendance"
               icon={UserCheck}
               label="Take attendance"
               hint="Mark today's session"
               accent={ACCENT_NAVY}
             />
             <QuickAction
-              to="/professor/exams"
+              to="/exams"
               icon={CalendarClock}
               label="Enter grades"
               hint="Per-exam grade entry"
               accent={ACCENT_GOLD}
             />
             <QuickAction
-              to="/professor/materials"
+              to="/materials"
               icon={BookOpen}
               label="Upload materials"
               hint="Share a PDF with students"
               accent={ACCENT_SAGE}
             />
             <QuickAction
-              to="/professor/assistant"
+              to="/assistant"
               icon={Megaphone}
               label="Send an announcement"
               hint="Via AI assistant"
@@ -355,7 +355,7 @@ function ClassCard({ c }: { c: NonNullable<ReturnType<typeof useProfessorDashboa
         <span className="inline-flex items-center gap-1"><Users className="size-3" />{c.enrolled_count} enrolled</span>
       </div>
       <Link
-        to="/professor/attendance"
+        to="/attendance"
         className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold text-white transition-all hover:shadow-md"
         style={{ background: `linear-gradient(135deg, ${C.navy}, ${C.navySoft})` }}
       >
@@ -454,7 +454,7 @@ function AtRiskRow({ s, isLast }: { s: ProfAtRiskStudent; isLast: boolean }) {
     .split(' ').filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase() || '?'
   return (
     <Link
-      to={`/professor/students/${s.student_id}/academic`}
+      to={`/students/${s.student_id}/academic`}
       className="flex items-center justify-between px-4 py-3 transition-colors hover:bg-black/[0.02]"
       style={{ borderBottom: isLast ? 'none' : `1px solid ${C.borderSoft}` }}
     >

@@ -7,26 +7,26 @@ import { useDepartmentSchedule } from '@/hooks/queries/use_hod_queries'
 import type { HodScheduleEntry } from '@/types'
 
 const C = {
-  bgPage: '#f5efe1',
-  bgCard: '#ffffff',
-  bgCardSoft: '#fbf7ec',
-  border: '#e0d4b8',
-  borderSoft: '#eee8d8',
-  navy: '#2f3d4d',
-  navyDark: '#1f2a38',
-  navySoft: '#4d6b80',
-  gold: '#b8946c',
-  goldDark: '#9a7a55',
-  textBody: '#3f4a59',
-  textMuted: '#8a8270',
+  bgPage: 'var(--iul-bg-page)',
+  bgCard: 'var(--iul-bg-card)',
+  bgCardSoft: 'var(--iul-bg-card-soft)',
+  border: 'var(--iul-border)',
+  borderSoft: 'var(--iul-border-soft)',
+  navy: 'var(--iul-navy)',
+  navyDark: 'var(--iul-navy-dark)',
+  navySoft: 'var(--iul-navy-soft)',
+  gold: 'var(--iul-gold)',
+  goldDark: 'var(--iul-gold-dark)',
+  textBody: 'var(--iul-text-body)',
+  textMuted: 'var(--iul-text-muted)',
 } as const
 
 type Accent = { color: string; bg: string; tint: string }
 const ACCENTS: Accent[] = [
-  { color: '#3a5572', bg: 'rgba(58, 85, 114, 0.12)',  tint: 'rgba(58, 85, 114, 0.05)' },
-  { color: '#b8946c', bg: 'rgba(184, 148, 108, 0.16)', tint: 'rgba(184, 148, 108, 0.06)' },
-  { color: '#7a8b6e', bg: 'rgba(122, 139, 110, 0.15)', tint: 'rgba(122, 139, 110, 0.05)' },
-  { color: '#b06848', bg: 'rgba(176, 104, 72, 0.14)',  tint: 'rgba(176, 104, 72, 0.05)' },
+  { color: 'var(--iul-acc-navy)', bg: 'rgba(58, 85, 114, 0.12)',  tint: 'rgba(58, 85, 114, 0.05)' },
+  { color: 'var(--iul-acc-gold)', bg: 'rgba(184, 148, 108, 0.16)', tint: 'rgba(184, 148, 108, 0.06)' },
+  { color: 'var(--iul-acc-sage)', bg: 'rgba(122, 139, 110, 0.15)', tint: 'rgba(122, 139, 110, 0.05)' },
+  { color: 'var(--iul-acc-clay)', bg: 'rgba(176, 104, 72, 0.14)',  tint: 'rgba(176, 104, 72, 0.05)' },
 ]
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
@@ -282,7 +282,7 @@ function ClassCard({ e }: { e: HodScheduleEntry }) {
 
   return (
     <Link
-      to={`/hod/courses/${e.course_id}`}
+      to={`/courses/${e.course_id}`}
       className="group relative block rounded-xl pl-4 pr-3.5 py-3 transition-all hover:-translate-y-0.5 hover:shadow-md overflow-hidden"
       style={{ backgroundColor: C.bgCardSoft, border: `1px solid ${C.borderSoft}` }}
     >

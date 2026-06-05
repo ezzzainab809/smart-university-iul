@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Bot, User, Volume2, Square } from 'lucide-react'
+import { Bot, User, Volume2, Square, Copy, Check, Pencil } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { sanitize } from '@/lib/security'
 import type { ChatMessage } from '@/types'
@@ -19,9 +19,19 @@ function stripMarkdown(text: string) {
 
 const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window
 
-export function MessageBubble({ message, speechLang = 'en-US' }: { message: ChatMessage; speechLang?: string }) {
+export function MessageBubble({
+  message,
+  speechLang = 'en-US',
+  onEdit,
+}: {
+  message: ChatMessage
+  speechLang?: string
+  onEdit?: (message: ChatMessage) => void
+}) {
   const isUser = message.role === 'user'
+  const isWelcome = message.id === 'welcome'
   const [speaking, setSpeaking] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     return () => {
@@ -47,8 +57,16 @@ export function MessageBubble({ message, speechLang = 'en-US' }: { message: Chat
     setSpeaking(true)
   }
 
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(message.content)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {/* clipboard unavailable */}
+  }
+
   return (
-    <div className={cn('flex gap-3 px-4 py-3', isUser && 'flex-row-reverse')}>
+    <div className={cn('flex gap-3 px-4 py-3 group', isUser && 'flex-row-reverse')}>
       <Avatar className="size-8 flex-shrink-0">
         <AvatarFallback className={cn(isUser ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
           {isUser ? <User className="size-4" /> : <Bot className="size-4" />}
@@ -64,23 +82,50 @@ export function MessageBubble({ message, speechLang = 'en-US' }: { message: Chat
           )}
           dangerouslySetInnerHTML={{ __html: renderContent(message.content) }}
         />
-        {!isUser && ttsSupported && message.id !== 'welcome' && (
-          <button
-            onClick={toggleSpeak}
+        {!isWelcome && (
+          <div
             className={cn(
-              'flex items-center gap-1 text-xs px-2 py-1 rounded-md transition-colors',
-              speaking
-                ? 'text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              'flex items-center gap-2 text-xs transition-opacity duration-150',
+              'opacity-0 group-hover:opacity-100 focus-within:opacity-100',
             )}
-            title={speaking ? 'Stop reading' : 'Read aloud'}
           >
-            {speaking ? (
-              <><Square className="size-3 fill-current" /> Stop</>
-            ) : (
-              <><Volume2 className="size-3" /> Listen</>
+            <button
+              onClick={handleCopy}
+              className="flex items-center gap-1 px-2 py-1 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+              title="Copy message"
+            >
+              {copied
+                ? <><Check className="size-3" /> Copied</>
+                : <><Copy className="size-3" /> Copy</>}
+            </button>
+            {isUser && onEdit && (
+              <button
+                onClick={() => onEdit(message)}
+                className="flex items-center gap-1 px-2 py-1 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                title="Edit & resend — replaces the assistant's reply"
+              >
+                <Pencil className="size-3" /> Edit
+              </button>
             )}
-          </button>
+            {!isUser && ttsSupported && (
+              <button
+                onClick={toggleSpeak}
+                className={cn(
+                  'flex items-center gap-1 px-2 py-1 rounded-md transition-colors',
+                  speaking
+                    ? 'text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                )}
+                title={speaking ? 'Stop reading' : 'Read aloud'}
+              >
+                {speaking ? (
+                  <><Square className="size-3 fill-current" /> Stop</>
+                ) : (
+                  <><Volume2 className="size-3" /> Listen</>
+                )}
+              </button>
+            )}
+          </div>
         )}
       </div>
     </div>

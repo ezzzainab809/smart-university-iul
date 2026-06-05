@@ -976,3 +976,56 @@ async def get_department_schedule(
         "semester": current_sem.name,
         "schedule": entries,
     }
+async def get_department_exams(
+    db: AsyncSession,
+    department_id: int,
+    when: str = "all",
+    course_code: str | None = None,
+    exam_type: str | None = None,
+) -> list[dict]:
+    """All exams scheduled for courses in this department.
+    Filters: when='upcoming'|'past'|'all', course_code (case-insensitive), exam_type."""
+    from datetime import date
+    from app.models.course_section import CourseSection
+    from app.models.exam import Exam
+    from app.models.semester import Semester
+
+    query = (
+        select(Exam, CourseSection, Course, Semester)
+        .join(CourseSection, CourseSection.id == Exam.section_id)
+        .join(Course, Course.id == CourseSection.course_id)
+        .join(Semester, Semester.id == CourseSection.semester_id)
+        .where(Course.department_id == department_id)
+        .order_by(Exam.exam_date, Exam.start_time)
+    )
+    if course_code:
+        query = query.where(Course.code.ilike(course_code.strip()))
+    if exam_type:
+        query = query.where(Exam.exam_type == exam_type.strip().lower())
+    today = date.today()
+    if when == "upcoming":
+        query = query.where(Exam.exam_date >= today)
+    elif when == "past":
+        query = query.where(Exam.exam_date < today)
+
+    rows = (await db.execute(query)).unique().all()
+
+    return [
+        {
+            "id": exam.id,
+            "exam_type": exam.exam_type,
+            "exam_date": exam.exam_date.isoformat(),
+            "start_time": str(exam.start_time),
+            "end_time": str(exam.end_time),
+            "location": exam.location,
+            "section_id": cs.id,
+            "section_code": cs.section_code,
+            "enrolled_count": cs.enrolled_count,
+            "course_id": course.id,
+            "course_code": course.code,
+            "course_name": course.name,
+            "semester": sem.name,
+            "is_upcoming": exam.exam_date >= today,
+        }
+        for exam, cs, course, sem in rows
+    ]

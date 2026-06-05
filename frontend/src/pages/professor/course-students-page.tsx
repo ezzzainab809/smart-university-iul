@@ -13,17 +13,17 @@ import type { CourseStudent, Grade, SemesterType } from '@/types'
 
 // Shared editorial palette
 const C = {
-  bgPage: '#f5efe1',
-  bgCard: '#ffffff',
-  bgCardSoft: '#fbf7ec',
-  border: '#e0d4b8',
-  borderSoft: '#eee8d8',
-  navy: '#2f3d4d',
-  navyDark: '#1f2a38',
-  navySoft: '#4d6b80',
-  gold: '#b8946c',
-  textBody: '#3f4a59',
-  textMuted: '#8a8270',
+  bgPage: 'var(--iul-bg-page)',
+  bgCard: 'var(--iul-bg-card)',
+  bgCardSoft: 'var(--iul-bg-card-soft)',
+  border: 'var(--iul-border)',
+  borderSoft: 'var(--iul-border-soft)',
+  navy: 'var(--iul-navy)',
+  navyDark: 'var(--iul-navy-dark)',
+  navySoft: 'var(--iul-navy-soft)',
+  gold: 'var(--iul-gold)',
+  textBody: 'var(--iul-text-body)',
+  textMuted: 'var(--iul-text-muted)',
   success: '#3a7a4f',
   successSoft: '#e3f2e8',
   danger: '#c0392b',
@@ -99,7 +99,7 @@ export default function CourseStudentsPage() {
       <div className="max-w-7xl mx-auto px-6 py-10">
         {/* Back link */}
         <Link
-          to="/professor/courses"
+          to="/courses"
           className="inline-flex items-center gap-1.5 text-[10px] tracking-[0.25em] uppercase font-semibold mb-6 transition-colors hover:underline"
           style={{ color: C.gold }}
         >
@@ -314,7 +314,7 @@ function StudentRow({ student, isLast }: { student: CourseStudent; isLast: boole
 
       {/* Transcript link */}
       <Link
-        to={`/professor/students/${student.student_id}/academic`}
+        to={`/students/${student.student_id}/academic`}
         className="hidden md:inline-flex items-center gap-1 text-[11px] font-semibold tracking-wide uppercase opacity-70 group-hover:opacity-100 transition-opacity"
         style={{ color: C.gold }}
         title="View transcript"

@@ -3,6 +3,7 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.student import Student
@@ -88,5 +89,10 @@ async def synthesize(
     data: TTSRequest,
     _: User = Depends(get_current_user),
 ):
-    audio = await voice_service.text_to_speech(data.text, data.voice)
+    # Prefer Google Cloud TTS (natural Neural2/WaveNet voices) when configured;
+    # otherwise fall back to OpenAI TTS.
+    if settings.GOOGLE_TTS_API_KEY:
+        audio = await voice_service.google_text_to_speech(data.text, data.language)
+    else:
+        audio = await voice_service.text_to_speech(data.text, data.voice)
     return Response(content=audio, media_type="audio/mpeg")

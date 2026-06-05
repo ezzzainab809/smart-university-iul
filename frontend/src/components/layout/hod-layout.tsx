@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   AlertCircle, AlertTriangle, Bell, CheckCircle2, Circle, Clock,
-  Info, KeyRound, LayoutGrid, LogOut, Menu, Sparkles, Users, X, GraduationCap,BookOpen,Calendar,
+  Info, KeyRound, LayoutGrid, LogOut, Menu, Sparkles, Users, X, GraduationCap,BookOpen,Calendar,ClipboardList,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useHodAnnouncements, useHodProfile } from '@/hooks/queries/use_hod_queries'
+import { ThemeToggle } from '@/components/theme-toggle'
 import type { Announcement } from '@/types'
 import { cn } from '@/lib/utils'
 
@@ -52,12 +53,13 @@ const PRIORITY_CONFIG = {
   low:    { icon: Info,          color: 'text-blue-500',  bg: 'bg-blue-50',  border: 'border-blue-200',  label: 'Low'    },
 } as const
 
-const IUL_NAVY = '#2f3d4d'
-const IUL_NAVY_DARK = '#1f2a38'
-const IUL_ACCENT_DARK = '#4d6b80'
-const GOLD = '#b8946c'
-const TEXT_BODY = '#4a5568'
-const BORDER = '#ece4cf'
+const IUL_NAVY = 'var(--iul-navy)'
+const IUL_NAVY_DARK = 'var(--iul-navy-dark)'
+const IUL_ACCENT_DARK = 'var(--iul-navy-soft)'
+const GOLD = 'var(--iul-gold)'
+const TEXT_BODY = 'var(--iul-text-body)'
+const BORDER = 'var(--iul-border)'
+const CARD = 'var(--iul-bg-card)'
 
 const NAV = [
   { to: '/hod/assistant',  icon: Sparkles,    label: 'AI Assistant' },
@@ -66,6 +68,7 @@ const NAV = [
   { to: '/hod/students',   icon: GraduationCap,  label: 'Students' }, 
   { to: '/hod/courses',    icon: BookOpen,      label: 'Courses' },
   { to: '/hod/schedule',   icon: Calendar,      label: 'Schedule' },
+  { to: '/hod/exams',      icon: ClipboardList, label: 'Exams' },
   { to: '/hod/account',    icon: KeyRound,    label: 'Account' },
 ]
 
@@ -86,7 +89,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const deptCode = profile?.department?.code ?? ''
 
   return (
-    <div className="flex flex-col h-full" style={{ backgroundColor: '#ffffff', borderRight: `1px solid ${BORDER}` }}>
+    <div className="flex flex-col h-full" style={{ backgroundColor: CARD, borderRight: `1px solid ${BORDER}` }}>
       {/* Profile */}
       <div className="px-5 pt-6 pb-5 flex items-center gap-3" style={{ borderBottom: `1px solid ${BORDER}` }}>
         <div
@@ -157,6 +160,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <LogOut className="size-4" style={{ color: IUL_ACCENT_DARK }} />
           Sign Out
         </button>
+        <ThemeToggle />
         <HeaderBell />
       </div>
     </div>
@@ -303,7 +307,7 @@ function HeaderBell() {
 
 export default function HodLayout() {
   const [open, setOpen] = useState(false)
-  const BG_CREAM = '#f0ead9'
+  const BG_CREAM = 'var(--iul-bg-page)'
 
   return (
     <div className="flex h-screen overflow-hidden" style={{ backgroundColor: BG_CREAM }}>
@@ -335,7 +339,7 @@ export default function HodLayout() {
         {/* Mobile-only top bar */}
         <header
           className="md:hidden flex items-center gap-3 px-4 py-3"
-          style={{ backgroundColor: '#ffffff', borderBottom: `1px solid ${BORDER}` }}
+          style={{ backgroundColor: CARD, borderBottom: `1px solid ${BORDER}` }}
         >
           <button
             onClick={() => setOpen(true)}

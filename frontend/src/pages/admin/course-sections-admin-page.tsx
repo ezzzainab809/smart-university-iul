@@ -10,10 +10,8 @@ import {
   useUpdateSectionWithSchedules,
 } from '@/hooks/queries/use-registration-queries'
 import { useAdminCourses, useAdminProfessors } from '@/hooks/queries/use-admin-queries'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Dialog,
@@ -33,19 +31,24 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from '@/components/ui/alert'
-import { CircleAlert, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
+import { CircleAlert, Loader2, Pencil, Plus, Trash2, Layers, Users, UserCircle, CalendarRange } from 'lucide-react'
+
+// ─── Theme tokens ─────────────────────────────────────────────────────────────
+const NAVY = 'var(--iul-navy)'
+const NAVY_DARK = 'var(--iul-navy-dark)'
+const NAVY_SOFT = 'var(--iul-navy-soft)'
+const GOLD = 'var(--iul-gold)'
+const BORDER = 'var(--iul-border)'
+const CARD = 'var(--iul-bg-card)'
+const CARD_SOFT = 'var(--iul-bg-card-soft)'
+const TEXT_MUTED = 'var(--iul-text-muted)'
+const GREEN = '#3f7355'
+const RED = '#c0392b'
+const tint = (accent: string, pct = 14) => `color-mix(in srgb, ${accent} ${pct}%, ${CARD})`
 import type {
   CourseSectionPayload,
   SectionConflict,
@@ -148,54 +151,55 @@ export default function CourseSectionsAdminPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="max-w-6xl mx-auto px-6 py-6">
-        <div className="flex items-center justify-between mb-6">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        {/* Header */}
+        <div className="flex items-end justify-between gap-3 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Course Sections</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Per-semester offerings of each course (capacity, instructor, code).
-            </p>
+            <span
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] tracking-[0.22em] uppercase font-semibold mb-3"
+              style={{ color: GOLD, backgroundColor: CARD, border: `1px solid ${BORDER}` }}
+            >
+              <span className="size-1.5 rounded-full" style={{ backgroundColor: GOLD }} />
+              Offerings
+            </span>
+            <h1 className="font-serif" style={{ fontSize: 'clamp(1.75rem, 3vw, 2.25rem)', color: NAVY_DARK, lineHeight: 1.1 }}>
+              Course <span className="italic" style={{ color: GOLD }}>Sections</span>
+            </h1>
+            <p className="text-sm mt-1" style={{ color: TEXT_MUTED }}>Per-semester offerings of each course — capacity, instructor, code.</p>
           </div>
-          <Button onClick={openCreate} className="gap-2">
+          <button
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-lg text-[13px] font-semibold text-white transition-all hover:shadow-md hover:-translate-y-0.5 flex-shrink-0"
+            style={{ background: `linear-gradient(135deg, ${NAVY}, ${NAVY_SOFT})` }}
+          >
             <Plus className="size-4" /> Add Section
-          </Button>
+          </button>
         </div>
 
-        <div className="flex flex-wrap gap-3 mb-4">
+        {/* Filters */}
+        <div className="flex flex-wrap gap-3 mb-5">
           <div className="flex-1 min-w-[180px]">
-            <label className="text-xs font-medium text-muted-foreground">
-              Semester
-            </label>
+            <label className="text-[10px] tracking-[0.16em] uppercase font-semibold" style={{ color: TEXT_MUTED }}>Semester</label>
             <select
               value={semesterFilter ?? ''}
-              onChange={(e) =>
-                setSemesterFilter(e.target.value ? Number(e.target.value) : undefined)
-              }
-              className="w-full h-9 border border-input rounded-md px-3 text-sm bg-background"
+              onChange={(e) => setSemesterFilter(e.target.value ? Number(e.target.value) : undefined)}
+              className="w-full h-9 mt-1 rounded-lg px-3 text-sm"
+              style={{ backgroundColor: CARD, border: `1px solid ${BORDER}`, color: NAVY_DARK }}
             >
               <option value="">All semesters</option>
-              {semesters.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
+              {semesters.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>
           <div className="flex-1 min-w-[180px]">
-            <label className="text-xs font-medium text-muted-foreground">Course</label>
+            <label className="text-[10px] tracking-[0.16em] uppercase font-semibold" style={{ color: TEXT_MUTED }}>Course</label>
             <select
               value={courseFilter ?? ''}
-              onChange={(e) =>
-                setCourseFilter(e.target.value ? Number(e.target.value) : undefined)
-              }
-              className="w-full h-9 border border-input rounded-md px-3 text-sm bg-background"
+              onChange={(e) => setCourseFilter(e.target.value ? Number(e.target.value) : undefined)}
+              className="w-full h-9 mt-1 rounded-lg px-3 text-sm"
+              style={{ backgroundColor: CARD, border: `1px solid ${BORDER}`, color: NAVY_DARK }}
             >
               <option value="">All courses</option>
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.code} – {c.name}
-                </option>
-              ))}
+              {courses.map((c) => <option key={c.id} value={c.id}>{c.code} – {c.name}</option>)}
             </select>
           </div>
         </div>
@@ -209,82 +213,66 @@ export default function CourseSectionsAdminPage() {
         )}
 
         {isLoading ? (
-          <div className="space-y-2">
-            {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-12 w-full" />
-            ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-36 w-full rounded-2xl" />)}</div>
+        ) : sections.length === 0 ? (
+          <div className="flex flex-col items-center justify-center text-center rounded-2xl py-16 px-6" style={{ backgroundColor: CARD, border: `1px solid ${BORDER}` }}>
+            <div className="size-12 rounded-full flex items-center justify-center mb-4" style={{ backgroundColor: CARD_SOFT }}>
+              <Layers className="size-6" style={{ color: NAVY_SOFT }} />
+            </div>
+            <p className="text-sm font-semibold" style={{ color: NAVY_DARK }}>No sections found</p>
+            <p className="text-xs mt-1 max-w-sm" style={{ color: TEXT_MUTED }}>Use "Open sections" on a semester, or create one manually.</p>
           </div>
         ) : (
-          <Card>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Course</TableHead>
-                  <TableHead>Semester</TableHead>
-                  <TableHead>Section</TableHead>
-                  <TableHead>Instructor</TableHead>
-                  <TableHead>Enrollment</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sections.map((s) => (
-                  <TableRow key={s.id}>
-                    <TableCell>
-                      <span className="font-mono font-semibold text-primary">
-                        {s.course_code}
-                      </span>
-                      <span className="ml-2 text-sm text-muted-foreground">
-                        {s.course_name}
-                      </span>
-                    </TableCell>
-                    <TableCell>{s.semester_name}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{s.section_code}</Badge>
-                    </TableCell>
-                    <TableCell>{s.instructor_name ?? '—'}</TableCell>
-                    <TableCell>
-                      <span
-                        className={
-                          s.seats_left === 0
-                            ? 'text-destructive font-medium'
-                            : undefined
-                        }
-                      >
-                        {s.enrolled_count}/{s.capacity}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          onClick={() => setWizardSectionId(s.id)}
-                          title="Set up section (instructor, capacity, schedule)"
-                        >
-                          <Pencil className="size-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          onClick={() => setDeleteId(s.id)}
-                        >
-                          <Trash2 className="size-3.5 text-destructive" />
-                        </Button>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {sections.map((s) => {
+              const pct = s.capacity > 0 ? Math.min(100, (s.enrolled_count / s.capacity) * 100) : 0
+              const full = s.seats_left === 0
+              const fillAcc = full ? RED : pct >= 80 ? GOLD : GREEN
+              return (
+                <div
+                  key={s.id}
+                  className="group relative rounded-2xl p-4 pl-5 overflow-hidden transition-all duration-300 hover:-translate-y-0.5"
+                  style={{ backgroundColor: CARD, border: `1px solid ${BORDER}`, boxShadow: '0 1px 3px rgba(31,42,56,0.04)' }}
+                  onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 16px 34px -18px rgba(31,42,56,0.3)'; e.currentTarget.style.borderColor = tint(NAVY_SOFT, 55) }}
+                  onMouseLeave={(e) => { e.currentTarget.style.boxShadow = '0 1px 3px rgba(31,42,56,0.04)'; e.currentTarget.style.borderColor = BORDER }}
+                >
+                  <span className="absolute top-0 left-0 h-full w-1.5" style={{ background: `linear-gradient(to bottom, ${NAVY}, ${NAVY_SOFT})` }} />
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-sm font-bold" style={{ color: GOLD }}>{s.course_code}</span>
+                        <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full" style={{ color: NAVY_SOFT, backgroundColor: tint(NAVY_SOFT, 14) }}>Sec {s.section_code}</span>
                       </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {sections.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                      No sections found. Use "Open" on a semester (or create one manually).
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </Card>
+                      <h3 className="font-serif text-base leading-snug mt-0.5 truncate" style={{ color: NAVY_DARK }}>{s.course_name}</h3>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1.5 text-xs" style={{ color: TEXT_MUTED }}>
+                        <span className="inline-flex items-center gap-1.5"><CalendarRange className="size-3.5" style={{ color: NAVY_SOFT }} />{s.semester_name}</span>
+                        <span className="inline-flex items-center gap-1.5"><UserCircle className="size-3.5" style={{ color: NAVY_SOFT }} />{s.instructor_name ?? 'Unassigned'}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <button onClick={() => setWizardSectionId(s.id)} title="Set up section" className="size-8 rounded-lg inline-flex items-center justify-center" style={{ color: NAVY_SOFT, backgroundColor: CARD_SOFT, border: `1px solid ${BORDER}` }}><Pencil className="size-3.5" /></button>
+                      <button onClick={() => setDeleteId(s.id)} title="Delete" className="size-8 rounded-lg inline-flex items-center justify-center hover:bg-red-50" style={{ color: RED, border: `1px solid ${BORDER}` }}><Trash2 className="size-3.5" /></button>
+                    </div>
+                  </div>
+
+                  {/* Enrollment bar */}
+                  <div className="mt-3.5">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: TEXT_MUTED }}>
+                        <Users className="size-3.5" style={{ color: NAVY_SOFT }} /> Enrollment
+                      </span>
+                      <span className="text-[11px] font-bold tabular-nums" style={{ color: fillAcc }}>
+                        {s.enrolled_count}/{s.capacity}{full && ' · Full'}
+                      </span>
+                    </div>
+                    <div className="w-full rounded-full h-2 overflow-hidden" style={{ backgroundColor: CARD_SOFT }}>
+                      <div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${fillAcc}, ${tint(fillAcc, 65)})` }} />
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
         )}
 
         {/* Create dialog (simple form). Edits use the wizard below. */}
@@ -371,6 +359,7 @@ export default function CourseSectionsAdminPage() {
               <Button
                 onClick={() => void handleSubmit()}
                 disabled={createMut.isPending}
+                style={{ background: `linear-gradient(135deg, ${NAVY}, ${NAVY_SOFT})`, color: '#fff' }}
               >
                 Create
               </Button>
@@ -721,6 +710,7 @@ function SectionWizardDialog({
             onClick={() => void handleSave()}
             disabled={updateMut.isPending || isLoading}
             className="gap-1.5"
+            style={{ background: `linear-gradient(135deg, ${NAVY}, ${NAVY_SOFT})`, color: '#fff' }}
           >
             {updateMut.isPending && <Loader2 className="size-3.5 animate-spin" />}
             Save Section

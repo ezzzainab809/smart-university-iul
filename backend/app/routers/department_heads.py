@@ -142,3 +142,19 @@ async def get_department_schedule_endpoint(
     """Weekly schedule for every section in this department's current semester."""
     from app.services.department_head_service import get_department_schedule
     return await get_department_schedule(db, dept_head.department_id)
+@router.get("/department/exams")
+async def get_department_exams_endpoint(
+    when: str = "all",
+    course_code: str | None = None,
+    exam_type: str | None = None,
+    dept_head: DepartmentHead = Depends(get_current_department_head),
+    db: AsyncSession = Depends(get_db),
+):
+    """All exams scheduled for courses in this department.
+    Query params: when=upcoming|past|all · course_code · exam_type."""
+    from app.services.department_head_service import get_department_exams
+    exams = await get_department_exams(
+        db, dept_head.department_id, when=when,
+        course_code=course_code, exam_type=exam_type,
+    )
+    return {"exams": exams}

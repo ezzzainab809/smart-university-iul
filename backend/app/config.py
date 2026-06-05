@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     WHISPER_MODEL: str = "whisper-1"
     TTS_MODEL: str = "tts-1"
     TTS_VOICE: str = "alloy"
+    # Google Cloud Text-to-Speech (used for spoken replies when set; falls back
+    # to OpenAI TTS when empty). Just an API key — no service-account file needed.
+    GOOGLE_TTS_API_KEY: str = ""
 
     # CORS
     CORS_ORIGINS: list[str] = [

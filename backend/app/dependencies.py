@@ -65,7 +65,9 @@ async def get_current_student(
     ctx: _AuthContext = Depends(get_auth_context),
     db: AsyncSession = Depends(get_db),
 ) -> Student:
-    if ctx.active_role != "student":
+    # Authorize by role MEMBERSHIP (not the single active role) so a multi-role
+    # user can use every feature of every role they hold in one session.
+    if "student" not in ctx.roles:
         raise ForbiddenError(detail="Student access required")
     result = await db.execute(select(Student).where(Student.user_id == user.id))
     student = result.unique().scalar_one_or_none()
@@ -79,8 +81,8 @@ async def get_current_professor(
     ctx: _AuthContext = Depends(get_auth_context),
     db: AsyncSession = Depends(get_db),
 ) -> Professor:
-    """Requires the user is acting as professor. Returns the professor profile."""
-    if ctx.active_role != "professor":
+    """Requires the user holds the professor role. Returns the professor profile."""
+    if "professor" not in ctx.roles:
         raise ForbiddenError(detail="Professor access required")
     result = await db.execute(
         select(Professor)
@@ -99,7 +101,7 @@ async def get_current_department_head(
     ctx: _AuthContext = Depends(get_auth_context),
     db: AsyncSession = Depends(get_db),
 ) -> DepartmentHead:
-    if ctx.active_role != "department_head":
+    if "department_head" not in ctx.roles:
         raise ForbiddenError(detail="Department head access required")
     result = await db.execute(
         select(DepartmentHead)
@@ -118,7 +120,7 @@ async def get_current_dean(
     ctx: _AuthContext = Depends(get_auth_context),
     db: AsyncSession = Depends(get_db),
 ) -> Dean:
-    if ctx.active_role != "dean":
+    if "dean" not in ctx.roles:
         raise ForbiddenError(detail="Dean access required")
     result = await db.execute(
         select(Dean)
@@ -136,6 +138,6 @@ async def require_admin(
     user: User = Depends(get_current_user),
     ctx: _AuthContext = Depends(get_auth_context),
 ) -> User:
-    if ctx.active_role != "admin" or not user.is_admin:
+    if not user.is_admin or "admin" not in ctx.roles:
         raise ForbiddenError(detail="Admin access required")
     return user

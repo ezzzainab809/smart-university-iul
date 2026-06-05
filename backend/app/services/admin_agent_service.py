@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import re
 import time
 from datetime import date
 
@@ -27,15 +28,39 @@ from app.services import rag_service, university_service
 
 logger = logging.getLogger(__name__)
 client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+
+# Defensive guard: detect a reply that claims an announcement was sent so we can
+# block it when send_announcement was never actually invoked this turn.
+_SAVED_RE = re.compile(
+    r"\b(sent|posted|published|saved|created|broadcast)\b.*\bannouncement\b"
+    r"|\bannouncement\b.*\b(sent|posted|published|saved|created|broadcast)\b",
+    re.IGNORECASE,
+)
+
 SYSTEM_PROMPT = """You are an AI assistant for the {university} administrator portal.
 
 The current date is {date}.You help the admin answer questions about students, professors, deans,
 department heads, courses, departments, degree plans, and university policies
 and procedures (handbooks, financial aid, registration, graduation, etc.).
 Use search_knowledge_base for policy/procedure questions where the answer
-lives in uploaded documents rather than the database. You have READ-ONLY tools — you
-cannot create, update, or delete anything. If the admin asks you to perform an action that
-requires writing data, politely tell them they should use the relevant admin page.
+lives in uploaded documents rather than the database.
+
+You CAN post university-wide announcements (with audience targeting) and delete an
+announcement you posted by mistake. For any OTHER write action (creating or editing
+students, professors, courses, schedules, etc.) tell the admin to use the relevant admin page.
+
+POSTING AN ANNOUNCEMENT requires explicit confirmation in a SEPARATE turn:
+1. When the admin asks to post an announcement, FIRST reply with a preview — show the
+   **Title**, the message body, **Priority** (low/normal/high), and the **Audience**.
+   Audience = which roles (students, professors, department heads, deans) plus any
+   faculty / department / year-of-study scope. Empty audience = everyone, university-wide.
+   Then ask: "Send this announcement?"
+2. Do NOT call send_announcement until the admin confirms in their NEXT message.
+3. If they're correcting one just sent, call delete_announcement on the original
+   (use the announcement_id returned by send_announcement, or the title) THEN send the new one.
+CRITICAL: Confirming the preview means you MUST emit a send_announcement tool call on that
+turn. NEVER claim an announcement was sent/posted without actually invoking the tool.
+
 IMPORTANT: Dates in documents use DD/MM/YYYY format (European/Lebanese standard).
 For example, "13/06/2026" means June 13, 2026 — NOT June 6. Always interpret dates
 as day/month/year unless explicitly stated otherwise.
@@ -179,6 +204,55 @@ ADMIN_TOOLS = [
                     },
                 },
                 "required": ["query"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "send_announcement",
+            "description": (
+                "Post a university announcement. Targeting is OPTIONAL — leave everything "
+                "empty for a university-wide announcement everyone sees. `target_roles` limits "
+                "it to specific roles; `faculty_code` / `department_code` scope it to a faculty "
+                "or department; `target_year` (students only) scopes to a year of study. "
+                "CRITICAL: do NOT call this until the admin confirms in a SEPARATE turn — first "
+                "show a preview (title, message, priority, audience) and ask them to confirm."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "content": {"type": "string"},
+                    "priority": {"type": "string", "enum": ["low", "normal", "high"]},
+                    "target_roles": {
+                        "type": "array",
+                        "items": {"type": "string", "enum": ["student", "professor", "department_head", "dean"]},
+                        "description": "Roles that should see it. Empty = all roles.",
+                    },
+                    "faculty_code": {"type": "string", "description": "Optional. Scope to a faculty by code or name."},
+                    "department_code": {"type": "string", "description": "Optional. Scope to a department by code or name."},
+                    "target_year": {"type": "integer", "description": "Optional. Students of this year of study only."},
+                },
+                "required": ["title", "content"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "delete_announcement",
+            "description": (
+                "Delete a previously-posted announcement. Use when undoing or correcting a "
+                "mistake. Identify it by announcement_id (best — comes back from send_announcement) "
+                "OR by title (case-insensitive substring; picks the most recent if multiple)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "announcement_id": {"type": "integer", "description": "The id returned by send_announcement."},
+                    "title": {"type": "string", "description": "Fallback if id unknown. Case-insensitive substring."},
+                },
             },
         },
     },
@@ -381,6 +455,89 @@ async def _tool_find_user_by_email(db: AsyncSession, email=None, **_) -> dict:
     }
 
 
+async def _tool_send_announcement(
+    db: AsyncSession, _user_id=None, title=None, content=None,
+    priority="normal", target_roles=None, faculty_code=None,
+    department_code=None, target_year=None, **_,
+) -> dict:
+    if not title or not content:
+        return {"sent": False, "error": "title and content are both required."}
+    if priority not in ("low", "normal", "high"):
+        priority = "normal"
+
+    valid_roles = {"student", "professor", "department_head", "dean"}
+    roles = [r for r in (target_roles or []) if r in valid_roles]
+
+    faculty_id = None
+    if faculty_code:
+        f = (await db.execute(
+            select(Faculty).where(or_(
+                Faculty.code.ilike(faculty_code),
+                Faculty.name.ilike(f"%{faculty_code}%"),
+            ))
+        )).scalars().first()
+        if f is None:
+            return {"sent": False, "error": f"No faculty matching '{faculty_code}'."}
+        faculty_id = f.id
+
+    department_id = None
+    if department_code:
+        d = (await db.execute(
+            select(Department).where(or_(
+                Department.code.ilike(department_code),
+                Department.name.ilike(f"%{department_code}%"),
+            ))
+        )).scalars().first()
+        if d is None:
+            return {"sent": False, "error": f"No department matching '{department_code}'."}
+        department_id = d.id
+
+    ann = Announcement(
+        title=title.strip(),
+        content=content.strip(),
+        priority=priority,
+        is_active=True,
+        target_roles=roles,
+        faculty_id=faculty_id,
+        department_id=department_id,
+        target_year=target_year,
+        created_by_user_id=_user_id,
+    )
+    db.add(ann)
+    await db.commit()
+    await db.refresh(ann)
+    return {
+        "sent": True,
+        "announcement_id": ann.id,
+        "title": ann.title,
+        "priority": ann.priority,
+        "audience": roles or ["everyone"],
+        "faculty_id": faculty_id,
+        "department_id": department_id,
+        "target_year": target_year,
+    }
+
+
+async def _tool_delete_announcement(
+    db: AsyncSession, _user_id=None, announcement_id=None, title=None, **_,
+) -> dict:
+    if announcement_id is None and not (title or "").strip():
+        return {"deleted": False, "error": "Provide either announcement_id or title."}
+    q = select(Announcement)
+    if announcement_id is not None:
+        q = q.where(Announcement.id == int(announcement_id))
+    else:
+        q = q.where(Announcement.title.ilike(f"%{title.strip()}%")) \
+             .order_by(Announcement.created_at.desc()).limit(1)
+    ann = (await db.execute(q)).unique().scalars().first()
+    if ann is None:
+        return {"deleted": False, "error": "No matching announcement found."}
+    aid, atitle = ann.id, ann.title
+    await db.delete(ann)
+    await db.commit()
+    return {"deleted": True, "announcement_id": aid, "title": atitle}
+
+
 TOOL_DISPATCH = {
     "get_admin_stats": _tool_get_admin_stats,
     "list_professors": _tool_list_professors,
@@ -391,17 +548,25 @@ TOOL_DISPATCH = {
      "get_degree_plan": _tool_get_degree_plan,
     "find_user_by_email": _tool_find_user_by_email,
     "search_knowledge_base": _tool_search_knowledge_base,
+    "send_announcement": _tool_send_announcement,
+    "delete_announcement": _tool_delete_announcement,
 }
+
+# Tools that mutate data and need the acting admin's user id threaded in.
+_WRITE_TOOLS = {"send_announcement", "delete_announcement"}
 
 # ─── Agent loop ────────────────────────────────────────────────────────────
 
 
-async def _execute_tool(db: AsyncSession, name: str, args: dict) -> str:
+async def _execute_tool(db: AsyncSession, name: str, args: dict, user_id=None) -> str:
     fn = TOOL_DISPATCH.get(name)
     if fn is None:
         return json.dumps({"error": f"unknown tool {name}"})
     try:
-        result = await fn(db, **args)
+        if name in _WRITE_TOOLS:
+            result = await fn(db, _user_id=user_id, **args)
+        else:
+            result = await fn(db, **args)
         return json.dumps(result, default=str)
     except Exception as e:  # surface to model so it can adapt
         logger.exception("admin tool %s failed", name)
@@ -427,7 +592,7 @@ async def _request(messages: list[dict]):
 
 
 async def process_admin_message(
-    db: AsyncSession, message: str, history: list[dict]
+    db: AsyncSession, message: str, history: list[dict], user_id=None
 ) -> dict:
     start = time.time()
     today = date.today()
@@ -442,6 +607,7 @@ async def process_admin_message(
     messages.append({"role": "user", "content": message})
 
     fn_count = 0
+    ann_sent = False
     response = await _request(messages)
 
     depth = 0
@@ -462,7 +628,9 @@ async def process_admin_message(
                 args = json.loads(tc.function.arguments)
             except json.JSONDecodeError:
                 args = {}
-            result = await _execute_tool(db, tc.function.name, args)
+            result = await _execute_tool(db, tc.function.name, args, user_id)
+            if tc.function.name == "send_announcement" and '"sent": true' in result.lower():
+                ann_sent = True
             fn_count += 1
             messages.append({
                 "role": "tool", "tool_call_id": tc.id,
@@ -471,9 +639,20 @@ async def process_admin_message(
         response = await _request(messages)
         depth += 1
 
+    final = response.choices[0].message.content or ""
+
+    # Guard against the model claiming an announcement was sent without ever
+    # invoking send_announcement this turn.
+    if not ann_sent and _SAVED_RE.search(final):
+        logger.warning("admin agent: blocked hallucinated announcement save (user_id=%s)", user_id)
+        final = (
+            "I was about to post that, but I didn't actually invoke the send tool. "
+            "Please reply 'confirm' once more and I'll post it for real."
+        )
+
     elapsed_ms = round((time.time() - start) * 1000, 1)
     return {
-        "response": response.choices[0].message.content or "",
+        "response": final,
         "tools_called": fn_count,
         "processing_time_ms": elapsed_ms,
     }

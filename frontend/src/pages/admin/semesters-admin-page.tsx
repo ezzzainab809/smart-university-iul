@@ -7,10 +7,8 @@ import {
   useOpenSemester,
   useUpdateSemester,
 } from '@/hooks/queries/use-registration-queries'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Dialog,
@@ -30,14 +28,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import {
   Alert,
   AlertDescription,
   AlertTitle,
@@ -49,10 +39,39 @@ import {
   Play,
   Plus,
   Trash2,
+  CalendarRange,
+  Clock,
+  Star,
+  Leaf,
+  Sprout,
+  Sun,
+  Snowflake,
+  type LucideIcon,
 } from 'lucide-react'
 import type { AdminSemester, SemesterPayload } from '@/types'
 
 const SEASON_OPTIONS = ['Fall', 'Spring', 'Summer', 'Winter'] as const
+
+// ─── Theme tokens ─────────────────────────────────────────────────────────────
+const NAVY = 'var(--iul-navy)'
+const NAVY_DARK = 'var(--iul-navy-dark)'
+const NAVY_SOFT = 'var(--iul-navy-soft)'
+const GOLD = 'var(--iul-gold)'
+const BORDER = 'var(--iul-border)'
+const CARD = 'var(--iul-bg-card)'
+const CARD_SOFT = 'var(--iul-bg-card-soft)'
+const TEXT_MUTED = 'var(--iul-text-muted)'
+const RED = '#c0392b'
+const tint = (accent: string, pct = 14) => `color-mix(in srgb, ${accent} ${pct}%, ${CARD})`
+
+// Each season gets its own accent + icon for a decorative, recognisable card.
+const SEASON_THEME: Record<string, { accent: string; icon: LucideIcon }> = {
+  Fall: { accent: '#b06848', icon: Leaf },
+  Spring: { accent: '#3f7355', icon: Sprout },
+  Summer: { accent: '#b8946c', icon: Sun },
+  Winter: { accent: '#4d6b80', icon: Snowflake },
+}
+const seasonOf = (type: string) => SEASON_THEME[type] ?? { accent: NAVY_SOFT, icon: CalendarRange }
 
 function emptyForm(): SemesterPayload {
   const now = new Date()
@@ -190,18 +209,31 @@ export default function SemestersAdminPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="max-w-6xl mx-auto px-6 py-6">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Semesters</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Manage the registration calendar. Click "Open" to bulk-create sections
-              for every course tagged with this semester's season.
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        {/* Header */}
+        <div className="flex items-end justify-between gap-3 mb-6">
+          <div className="max-w-2xl">
+            <span
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] tracking-[0.22em] uppercase font-semibold mb-3"
+              style={{ color: GOLD, backgroundColor: CARD, border: `1px solid ${BORDER}` }}
+            >
+              <span className="size-1.5 rounded-full" style={{ backgroundColor: GOLD }} />
+              Academic Calendar
+            </span>
+            <h1 className="font-serif" style={{ fontSize: 'clamp(1.75rem, 3vw, 2.25rem)', color: NAVY_DARK, lineHeight: 1.1 }}>
+              <span className="italic" style={{ color: GOLD }}>Semesters</span>
+            </h1>
+            <p className="text-sm mt-1" style={{ color: TEXT_MUTED }}>
+              Manage the registration calendar. Use <span className="font-semibold">Open</span> to bulk-create sections for every course tagged with a season.
             </p>
           </div>
-          <Button onClick={openCreate} className="gap-2">
+          <button
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-lg text-[13px] font-semibold text-white transition-all hover:shadow-md hover:-translate-y-0.5 flex-shrink-0"
+            style={{ background: `linear-gradient(135deg, ${NAVY}, ${NAVY_SOFT})` }}
+          >
             <Plus className="size-4" /> Add Semester
-          </Button>
+          </button>
         </div>
 
         {openResult && (
@@ -212,92 +244,95 @@ export default function SemestersAdminPage() {
         )}
 
         {isLoading ? (
-          <div className="space-y-2">
-            {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-14 w-full" />
-            ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-44 w-full rounded-2xl" />)}
+          </div>
+        ) : semesters.length === 0 ? (
+          <div className="flex flex-col items-center justify-center text-center rounded-2xl py-16 px-6" style={{ backgroundColor: CARD, border: `1px solid ${BORDER}` }}>
+            <div className="size-12 rounded-full flex items-center justify-center mb-4" style={{ backgroundColor: CARD_SOFT }}>
+              <CalendarRange className="size-6" style={{ color: NAVY_SOFT }} />
+            </div>
+            <p className="text-sm font-semibold" style={{ color: NAVY_DARK }}>No semesters yet</p>
+            <p className="text-xs mt-1" style={{ color: TEXT_MUTED }}>Click "Add Semester" to create one.</p>
           </div>
         ) : (
-          <Card>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Year</TableHead>
-                  <TableHead>Dates</TableHead>
-                  <TableHead>Reg window</TableHead>
-                  <TableHead>Current</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {semesters.map((s) => (
-                  <TableRow key={s.id}>
-                    <TableCell className="font-semibold">{s.name}</TableCell>
-                    <TableCell>{s.type}</TableCell>
-                    <TableCell>{s.year}</TableCell>
-                    <TableCell className="text-sm">
-                      {formatDate(s.start_date)} – {formatDate(s.end_date)}
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {formatDate(s.registration_opens_at)} –{' '}
-                      {formatDate(s.registration_closes_at)}
-                    </TableCell>
-                    <TableCell>
-                      {s.is_current ? (
-                        <Badge>Current</Badge>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {semesters.map((s) => {
+              const season = seasonOf(s.type)
+              const SeasonIcon = season.icon
+              return (
+                <div
+                  key={s.id}
+                  className="group relative rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-0.5"
+                  style={{ backgroundColor: CARD, border: `1px solid ${s.is_current ? tint(GOLD, 55) : BORDER}`, boxShadow: '0 1px 3px rgba(31,42,56,0.04)' }}
+                  onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 16px 34px -18px rgba(31,42,56,0.3)' }}
+                  onMouseLeave={(e) => { e.currentTarget.style.boxShadow = '0 1px 3px rgba(31,42,56,0.04)' }}
+                >
+                  <span className="absolute top-0 left-0 right-0 h-1" style={{ background: `linear-gradient(90deg, ${season.accent}, transparent)` }} />
+                  <div className="p-5">
+                    {/* Top row */}
+                    <div className="flex items-start justify-between gap-3 mb-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="size-12 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: tint(season.accent, 16), color: season.accent, border: `1px solid ${tint(season.accent, 36)}` }}>
+                          <SeasonIcon className="size-6" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-serif text-lg" style={{ color: NAVY_DARK }}>{s.name}</h3>
+                            {s.is_current && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full" style={{ color: GOLD, backgroundColor: tint(GOLD, 16) }}>
+                                <Star className="size-2.5" /> Current
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs mt-0.5" style={{ color: season.accent }}>{s.type} · {s.year}</p>
+                        </div>
+                      </div>
+                      {!s.is_current && (
+                        <button
                           onClick={() => void handleSetCurrent(s)}
-                          className="h-7 px-2 text-xs"
+                          className="text-[11px] font-semibold px-2.5 py-1 rounded-lg flex-shrink-0 transition-colors"
+                          style={{ color: GOLD, backgroundColor: tint(GOLD, 12), border: `1px solid ${tint(GOLD, 30)}` }}
+                          title="Mark as the current semester"
                         >
                           Set current
-                        </Button>
+                        </button>
                       )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => void handleOpen(s)}
-                          disabled={openMut.isPending}
-                          className="h-7 px-2 text-xs gap-1"
-                          title="Bulk-create sections for this semester"
-                        >
-                          <Play className="size-3.5" /> Open
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          onClick={() => openEdit(s)}
-                        >
-                          <Pencil className="size-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          onClick={() => setDeleteId(s.id)}
-                        >
-                          <Trash2 className="size-3.5 text-destructive" />
-                        </Button>
+                    </div>
+
+                    {/* Detail rows */}
+                    <div className="space-y-2 mb-4">
+                      <div className="flex items-center gap-2.5 text-xs" style={{ color: TEXT_MUTED }}>
+                        <CalendarRange className="size-3.5 flex-shrink-0" style={{ color: NAVY_SOFT }} />
+                        <span><span className="font-semibold" style={{ color: NAVY_DARK }}>Term</span> · {formatDate(s.start_date)} – {formatDate(s.end_date)}</span>
                       </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {semesters.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
-                      No semesters yet — click "Add Semester" to create one.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </Card>
+                      <div className="flex items-center gap-2.5 text-xs" style={{ color: TEXT_MUTED }}>
+                        <Clock className="size-3.5 flex-shrink-0" style={{ color: NAVY_SOFT }} />
+                        <span><span className="font-semibold" style={{ color: NAVY_DARK }}>Registration</span> · {formatDate(s.registration_opens_at)} – {formatDate(s.registration_closes_at)}</span>
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex items-center gap-2 pt-3" style={{ borderTop: `1px solid ${BORDER}` }}>
+                      <button
+                        onClick={() => void handleOpen(s)}
+                        disabled={openMut.isPending}
+                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12px] font-semibold text-white transition-all hover:shadow-md disabled:opacity-50"
+                        style={{ background: `linear-gradient(135deg, ${NAVY}, ${NAVY_SOFT})` }}
+                        title="Bulk-create sections for this semester"
+                      >
+                        <Play className="size-3.5" /> Open sections
+                      </button>
+                      <div className="ml-auto flex items-center gap-1">
+                        <button onClick={() => openEdit(s)} title="Edit" className="size-8 rounded-lg inline-flex items-center justify-center" style={{ color: NAVY_SOFT, backgroundColor: CARD_SOFT, border: `1px solid ${BORDER}` }}><Pencil className="size-3.5" /></button>
+                        <button onClick={() => setDeleteId(s.id)} title="Delete" className="size-8 rounded-lg inline-flex items-center justify-center hover:bg-red-50" style={{ color: RED, border: `1px solid ${BORDER}` }}><Trash2 className="size-3.5" /></button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
         )}
 
         {/* Create / Edit dialog */}
@@ -426,6 +461,7 @@ export default function SemestersAdminPage() {
               <Button
                 onClick={() => void handleSubmit()}
                 disabled={createMut.isPending || updateMut.isPending}
+                style={{ background: `linear-gradient(135deg, ${NAVY}, ${NAVY_SOFT})`, color: '#fff' }}
               >
                 {editing ? 'Update' : 'Create'}
               </Button>

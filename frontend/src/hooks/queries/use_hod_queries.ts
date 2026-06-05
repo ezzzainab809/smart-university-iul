@@ -9,6 +9,7 @@ export const hodKeys = {
   analytics: () => [...hodKeys.all, 'analytics'] as const,
   professors: () => [...hodKeys.all, 'professors'] as const,
   students: () => [...hodKeys.all, 'students'] as const,
+  exams: () => [...hodKeys.all, 'exams'] as const,
 }
 
 export function useHodProfile() {
@@ -91,5 +92,12 @@ export function useDepartmentSchedule() {
   })
 }
 
+export function useDepartmentExams() {
+  return useQuery({
+    queryKey: [...hodKeys.all, 'exams'],
+    queryFn: hodApi.getDepartmentExams,
+    staleTime: 60_000,
+  })
+}
 
 

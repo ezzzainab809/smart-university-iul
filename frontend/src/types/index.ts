@@ -1207,3 +1207,149 @@ export interface HodDepartmentSchedule {
   semester: string | null
   schedule: HodScheduleEntry[]
 }
+export interface HodDepartmentExam {
+  id: number
+  exam_type: string         // 'midterm' | 'final' | 'quiz' | 'practical'
+  exam_date: string         // ISO date
+  start_time: string
+  end_time: string
+  location: string | null
+  section_id: number
+  section_code: string
+  enrolled_count: number
+  course_id: number
+  course_code: string
+  course_name: string
+  semester: string
+  is_upcoming: boolean
+}
+export interface DeanProfile {
+  id: number
+  user_id?: number | null
+  employee_id: string
+  first_name: string
+  last_name: string
+  title: string
+  appointment_date: string | null
+  term_start: string | null
+  term_end: string | null
+  faculty: { id: number; name: string; code: string } | null
+  email: string | null
+}
+
+export interface DeanFacultyStats {
+  department_count: number
+  professor_count: number
+  student_count: number
+  course_count: number
+  average_gpa: number
+  current_enrollment_count?: number
+}
+export interface DeanDepartmentSummary {
+  id: number
+  name: string
+  code: string
+  description: string | null
+  head: { id: number; name: string } | null
+  professor_count: number
+  student_count: number
+  course_count: number
+  avg_gpa: number
+  at_risk_count: number
+}
+export interface DeanDepartmentDetail {
+  department: { id: number; code: string; name: string; description: string | null }
+  head: {
+    id: number
+    name: string
+    title: string
+    term_start: string | null
+    term_end: string | null
+  } | null
+  stats: {
+    professor_count: number
+    student_count: number
+    course_count: number
+    avg_gpa: number
+    at_risk_count: number
+  }
+  professors: Array<{
+    id: number
+    name: string
+    title: string | null
+    specialization: string | null
+  }>
+  at_risk_students: Array<{
+    student_number: string
+    name: string
+    year: string
+    reasons: string
+    reason_count: number
+  }>
+}
+export interface DeanFacultyDepartmentHead {
+  id: number
+  employee_id: string
+  name: string
+  title: string
+  department: string | null
+  department_id: number | null
+  term_start: string | null
+  term_end: string | null
+}
+export interface DeanFacultyProfessor {
+  id: number
+  name: string
+  title: string | null
+  department: string
+  department_id: number
+}
+
+export interface CreateDepartmentPayload {
+  name: string
+  code: string
+  description?: string | null
+  head_dept_head_id?: number | null
+  head_professor_id?: number | null
+}
+export interface DeanScheduleEntry {
+  schedule_id: number
+  course_id: number
+  course_code: string
+  course_name: string
+  section_id: number
+  section_code: string
+  department_id: number
+  department_code: string
+  instructor_id: number | null
+  instructor_name: string | null
+  day_of_week: string
+  start_time: string
+  end_time: string
+  room: string | null
+  building: string | null
+}
+
+export interface DeanFacultySchedule {
+  semester: string | null
+  schedule: DeanScheduleEntry[]
+}
+
+export interface DeanExamEntry {
+  id: number
+  exam_type: string
+  exam_date: string
+  start_time: string
+  end_time: string
+  location: string | null
+  section_id: number
+  section_code: string
+  enrolled_count: number
+  course_id: number
+  course_code: string
+  course_name: string
+  department_id: number
+  department_code: string
+  semester: string
+  is_upcoming: boolean
+}

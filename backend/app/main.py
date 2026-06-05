@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.config import settings
 from app.core.redis import close_redis, init_redis
+from app.routers import dean_chat
 
 logger = logging.getLogger(__name__)
 from app.routers import (
@@ -93,7 +94,7 @@ app.include_router(attendance.router)
 app.include_router(professor_chat.router)
 app.include_router(course_materials.router)
 app.include_router(hod_chat.router)
-
+app.include_router(dean_chat.router)
 @app.exception_handler(IntegrityError)
 async def integrity_error_handler(request: Request, exc: IntegrityError):
     detail = str(exc.orig) if exc.orig else str(exc)

@@ -35,3 +35,12 @@ export function RequireDepartmentHead({ children }: { children: React.ReactNode 
   if (!isDepartmentHead) return <Navigate to="/" replace />
   return <>{children}</>
 }
+
+export function RequireDean({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isDean } = useAuthStore()
+  const location = useLocation()
+
+  if (!isAuthenticated) return <Navigate to="/dean/login" state={{ from: location }} replace />
+  if (!isDean) return <Navigate to="/" replace />
+  return <>{children}</>
+}

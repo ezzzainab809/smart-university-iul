@@ -7,4 +7,5 @@ class VoiceTranscriptionResponse(BaseModel):
 
 class TTSRequest(BaseModel):
     text: str
-    voice: str = "alloy"
+    voice: str = "alloy"        # used only by the OpenAI fallback
+    language: str = "en"        # en / ar / fr — picks the Google voice

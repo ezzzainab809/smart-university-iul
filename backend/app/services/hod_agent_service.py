@@ -48,6 +48,10 @@ What you CAN do:
   announcements, holiday notices, policies, FAQs) via search_university_docs.
   Always cite the source filename when you answer from a document.
 - Write (with confirmation only): post an announcement to the entire department.
+- Read upcoming exam schedule for any course (midterms, finals, quizzes) via list_department_exams.
+- Delete a previously-saved department announcement (e.g. when correcting a
+  mistake) via delete_announcement. No confirmation needed — only deletes
+  announcements scoped to your department.
 
 
 What you CANNOT do — refuse politely and point elsewhere:
@@ -83,6 +87,10 @@ The announcement tool requires explicit confirmation in a SEPARATE turn:
 5. If they change details or decline, update the preview and ask again —
    never save unconfirmed. After a revision, when they confirm, return to
    step 3 — emit the tool call.
+6.If the head is correcting an already-saved announcement, FIRST call
+delete_announcement on the original (pass announcement_id from the previous
+send result, or the title), THEN send the corrected version.
+
 """
 
 HOD_TOOLS = [
@@ -169,6 +177,36 @@ HOD_TOOLS = [
             },
         },
     },
+        {
+        "type": "function",
+        "function": {
+            "name": "list_department_exams",
+            "description": "List exams scheduled for courses in this department. Use for 'when is the CCE410 midterm', 'show upcoming finals', 'any quizzes next week'. Filters: when (upcoming/past/all, default upcoming), course_code (e.g. 'CCE410'), exam_type (midterm/final/quiz/practical). Returns date, time, location, course code, section.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "when":         {"type": "string", "enum": ["upcoming", "past", "all"]},
+                    "course_code":  {"type": "string"},
+                    "exam_type":    {"type": "string", "enum": ["midterm", "final", "quiz", "practical"]},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "delete_announcement",
+            "description": "Delete a previously-saved department announcement. Use when the user is undoing or correcting one they just sent. Identify it by announcement_id (best — comes back from send_department_announcement) OR by title (case-insensitive substring; picks most recent). Only deletes announcements scoped to this HoD's department.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "announcement_id": {"type": "integer"},
+                    "title":           {"type": "string"},
+                },
+            },
+        },
+    },
+
 
 ]
 
@@ -410,15 +448,71 @@ async def _tool_list_at_risk_in_course(db, dept_id, course_code=None, **_) -> di
         "at_risk_count": len(at_risk),
         "at_risk": at_risk,
     }
+async def _tool_list_department_exams(
+    db, dept_id, when="upcoming", course_code=None, exam_type=None, **_,
+) -> dict:
+    """List exams for the HoD's dept, filtered by when/course/type."""
+    from app.services.department_head_service import get_department_exams
+    exams = await get_department_exams(
+        db, dept_id,
+        when=when if when in ("upcoming", "past", "all") else "upcoming",
+        course_code=course_code,
+        exam_type=exam_type,
+    )
+    if not exams:
+        return {"found": False, "count": 0,
+                "note": "No exams match those filters."}
+    return {
+        "found": True,
+        "count": len(exams),
+        "exams": [
+            {
+                "course_code": e["course_code"],
+                "course_name": e["course_name"],
+                "section": e["section_code"],
+                "type": e["exam_type"],
+                "date": e["exam_date"],
+                "time": f"{e['start_time'][:5]}–{e['end_time'][:5]}",
+                "location": e["location"],
+            }
+            for e in exams[:50]
+        ],
+    }
+async def _tool_delete_announcement(
+    db, dept_id, announcement_id=None, title=None, **_,
+) -> dict:
+    if announcement_id is None and not (title or "").strip():
+        return {"deleted": False, "error": "Provide either announcement_id or title."}
+
+    q = select(Announcement).where(Announcement.department_id == dept_id)
+    if announcement_id is not None:
+        q = q.where(Announcement.id == int(announcement_id))
+    else:
+        q = q.where(Announcement.title.ilike(f"%{title.strip()}%")) \
+             .order_by(Announcement.created_at.desc()).limit(1)
+
+    ann = (await db.execute(q)).unique().scalars().first()
+    if ann is None:
+        return {"deleted": False,
+                "error": "No matching announcement found in your department."}
+
+    ann_id = ann.id
+    ann_title = ann.title
+    await db.delete(ann)
+    await db.commit()
+    return {"deleted": True, "id": ann_id, "title": ann_title}
+
 
 TOOL_DISPATCH = {
     "get_department_overview": _tool_get_department_overview,
     "list_professors": _tool_list_professors,
     "list_courses": _tool_list_courses,
+    "list_department_exams": _tool_list_department_exams,
     "get_course_summary": _tool_get_course_summary,
     "list_at_risk_in_course": _tool_list_at_risk_in_course,
     "search_university_docs": _tool_search_university_docs,
     "send_department_announcement": _tool_send_department_announcement,
+    "delete_announcement": _tool_delete_announcement,
 }
 
 

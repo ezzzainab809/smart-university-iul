@@ -1,28 +1,65 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
-import { Card } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import {
-  Send, Sparkles, User as UserIcon, Trash2, Mic, MicOff, Volume2, VolumeX,
-  Pause, Play, Square,
-} from 'lucide-react'
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
+import { Textarea } from '@/components/ui/textarea'
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
 import { sendAdminChat, type AdminChatMessage } from '@/api/admin-chat'
+import {
+  Send, PanelLeftOpen, Mic, MicOff, Volume2, VolumeX, Languages,
+  ChevronDown, Sparkles, Plus, MessageSquare, Trash2,
+  BarChart3, Users, BookOpen, Megaphone, Copy, Check, Pencil,
+  Pause, Play, Square, Shield,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { useTts, type TtsState } from '@/lib/use-tts'
 
-const STORAGE_KEY = 'admin-chat-history'
+// ─── Palette (shared IUL navy/gold theme) ────────────────────────────────────
+const C = {
+  bgPage: 'var(--iul-bg-page)',
+  bgSidebar: 'var(--iul-bg-card)',
+  bgCard: 'var(--iul-bg-card)',
+  bgCardSoft: 'var(--iul-bg-card-soft)',
+  bgHover: 'var(--iul-bg-hover)',
+  border: 'var(--iul-border)',
+  borderSoft: 'var(--iul-border-soft)',
+  navy: 'var(--iul-navy)',
+  navyDark: 'var(--iul-navy-dark)',
+  navySoft: 'var(--iul-navy-soft)',
+  sand: 'var(--iul-sand)',
+  gold: 'var(--iul-gold)',
+  goldDark: 'var(--iul-gold-dark)',
+  text: 'var(--iul-text)',
+  textBody: 'var(--iul-text-body)',
+  textMuted: 'var(--iul-text-muted)',
+  userBubble: 'var(--iul-user-bubble)',
+  aiBubble: 'var(--iul-ai-bubble)',
+} as const
+
+// ─── Chat message shape (UI) ─────────────────────────────────────────────────
+interface ChatMessage {
+  id: number | string
+  role: 'user' | 'assistant'
+  content: string
+  created_at: string
+}
+
+// ─── Language config ─────────────────────────────────────────────────────────
+type Language = 'en' | 'ar' | 'fr'
+const LANGUAGES: Record<Language, { label: string; flag: string; speechLang: string; instruction: string }> = {
+  en: { label: 'English', flag: '🇬🇧', speechLang: 'en-US', instruction: 'Please respond in English.' },
+  ar: { label: 'العربية', flag: '🇸🇦', speechLang: 'ar-SA', instruction: 'الرجاء الرد باللغة العربية.' },
+  fr: { label: 'Français', flag: '🇫🇷', speechLang: 'fr-FR', instruction: 'Veuillez répondre en français.' },
+}
+const LANGUAGE_KEY = 'admin-chat-language'
 const VOICE_MODE_KEY = 'admin-chat-voice-mode'
-const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window
+const SESSIONS_KEY = 'admin-chat-sessions'
 
-// ── Browser Speech Recognition (voice in) ───────────────────────────────────
+// ─── Speech recognition ──────────────────────────────────────────────────────
 interface SpeechRecognitionEvent extends Event {
   results: { [index: number]: { [index: number]: { transcript: string } }; length: number }
   resultIndex: number
 }
 interface SpeechRecognitionInstance extends EventTarget {
-  continuous: boolean
-  interimResults: boolean
-  lang: string
-  start(): void
-  stop(): void
+  continuous: boolean; interimResults: boolean; lang: string
+  start(): void; stop(): void; abort(): void
   onresult: ((e: SpeechRecognitionEvent) => void) | null
   onend: (() => void) | null
   onerror: ((e: Event & { error: string }) => void) | null
@@ -33,7 +70,7 @@ const SpeechRecognitionAPI =
       (window as unknown as Record<string, unknown>).webkitSpeechRecognition)) as
     (new () => SpeechRecognitionInstance) | undefined
 
-function useSpeechRecognition(onResult: (text: string) => void) {
+function useSpeechRecognition(onResult: (text: string) => void, speechLang: string) {
   const [listening, setListening] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null)
@@ -42,119 +79,113 @@ function useSpeechRecognition(onResult: (text: string) => void) {
   const start = useCallback(() => {
     if (!SpeechRecognitionAPI || listening) return
     setError(null)
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setError('Voice input needs a secure connection — open the app at http://localhost (not a 192.168.x.x address) or serve it over HTTPS.')
+      return
+    }
     navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
       stream.getTracks().forEach((t) => t.stop())
-      const r = new SpeechRecognitionAPI()
-      r.continuous = false
-      r.interimResults = false
-      r.lang = 'en-US'
-      r.onresult = (e: SpeechRecognitionEvent) => {
-        const t = e.results[0]?.[0]?.transcript
-        if (t) onResult(t)
+      const recognition = new SpeechRecognitionAPI()
+      recognition.continuous = false
+      recognition.interimResults = false
+      recognition.lang = speechLang
+      recognition.onresult = (e: SpeechRecognitionEvent) => {
+        const transcript = e.results[0]?.[0]?.transcript
+        if (transcript) onResult(transcript)
       }
-      r.onend = () => setListening(false)
-      r.onerror = (e) => {
+      recognition.onend = () => setListening(false)
+      recognition.onerror = (e) => {
         setListening(false)
-        const msg: Record<string, string> = {
-          'not-allowed': 'Microphone access denied. Allow it in browser settings.',
-          'no-speech': 'No speech detected. Try speaking right after you tap the mic.',
-          'network': 'Speech service unreachable. Chrome needs internet for STT — check your connection.',
-          'audio-capture': 'No microphone detected. Check your audio device.',
-          'service-not-allowed': 'Browser blocked speech recognition. Try a different browser.',
-          'language-not-supported': 'Language not supported by your browser.',
-        }
-        if (e.error !== 'aborted') setError(msg[e.error] ?? `Speech error: ${e.error}`)
+        if (e.error === 'not-allowed') setError('Microphone access denied. Allow it in browser settings.')
+        else if (e.error !== 'aborted') setError('Speech recognition error. Please try again.')
       }
-      recognitionRef.current = r
-      r.start()
+      recognitionRef.current = recognition
+      recognition.start()
       setListening(true)
-    }).catch(() => setError('Microphone access denied.'))
-  }, [listening, onResult])
+    }).catch((err: unknown) => {
+      const name = (err as DOMException)?.name
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') setError('No microphone found. Connect a mic and try again.')
+      else setError('Microphone blocked. Click the lock icon in the address bar, allow Microphone, then retry.')
+    })
+  }, [listening, onResult, speechLang])
 
-  const stop = useCallback(() => {
-    recognitionRef.current?.stop()
-    setListening(false)
-  }, [])
-
-  return { listening, supported, error, toggle: () => listening ? stop() : start() }
+  const stop = useCallback(() => { recognitionRef.current?.stop(); setListening(false) }, [])
+  const toggle = useCallback(() => { if (listening) stop(); else start() }, [listening, start, stop])
+  const clearError = useCallback(() => setError(null), [])
+  return { listening, supported, toggle, error, clearError }
 }
 
-// Browser TTS lives inside the component so it can drive Pause/Resume/Stop UI.
+// ─── TTS (voice-mode auto-speak) ─────────────────────────────────────────────
+const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window
+// Spoken replies are synthesized server-side (Google Cloud TTS) via useTts.
 
-// ── History persistence ─────────────────────────────────────────────────────
-function loadHistory(): AdminChatMessage[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
+// ─── localStorage session store ──────────────────────────────────────────────
+interface AdminSession { id: string; title: string; messages: ChatMessage[] }
+function loadSessions(): AdminSession[] {
+  try { return JSON.parse(localStorage.getItem(SESSIONS_KEY) ?? '[]') } catch { return [] }
+}
+function saveSessions(sessions: AdminSession[]) {
+  localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions))
+}
+function truncate(text: string, max = 48) {
+  return text.length > max ? text.slice(0, max).trim() + '…' : text
+}
+function sessionTimestamp(s: AdminSession): number {
+  const m = s.id.match(/^admin-(\d+)$/)
+  return m ? Number(m[1]) : 0
 }
 
+// ─── Greeting + suggestions ──────────────────────────────────────────────────
+function greeting(): string {
+  const h = new Date().getHours()
+  if (h < 5) return 'Welcome back'
+  if (h < 12) return 'Good morning'
+  if (h < 18) return 'Good afternoon'
+  return 'Good evening'
+}
+
+const SUGGESTIONS = [
+  { icon: BarChart3, label: 'University overview', prompt: 'How many students, professors and courses are there in total?' },
+  { icon: Users, label: 'List deans', prompt: 'List all the deans with their faculties.' },
+  { icon: BookOpen, label: 'Degree plan', prompt: 'What are the graduation requirements for the CCE department?' },
+  { icon: Megaphone, label: 'Post announcement', prompt: 'Post a university-wide announcement that the campus will be closed next Friday for maintenance.' },
+] as const
+
+const WELCOME: ChatMessage = {
+  id: 'welcome',
+  role: 'assistant',
+  content: 'Hello! I am your administration assistant. Ask me about students, professors, deans, courses, or university policies — or ask me to post a campus announcement.',
+  created_at: new Date().toISOString(),
+}
+
+// ─── Main component ───────────────────────────────────────────────────────────
 export default function AdminChatPage() {
-  const [messages, setMessages] = useState<AdminChatMessage[]>(loadHistory)
+  const [sessions, setSessions] = useState<AdminSession[]>(loadSessions)
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME])
   const [input, setInput] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [isTyping, setIsTyping] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const tts = useTts()
+
   const [voiceMode, setVoiceMode] = useState<boolean>(() => {
     try { return localStorage.getItem(VOICE_MODE_KEY) === '1' } catch { return false }
   })
-  // Which assistant message is being read aloud, plus whether it's paused.
-  // null = nothing speaking; controls are rendered only under that message.
-  const [speakingIndex, setSpeakingIndex] = useState<number | null>(null)
-  const [isPaused, setIsPaused] = useState(false)
-  const endRef = useRef<HTMLDivElement>(null)
+  const [language, setLanguageState] = useState<Language>(() => {
+    try {
+      const v = localStorage.getItem(LANGUAGE_KEY)
+      if (v === 'en' || v === 'ar' || v === 'fr') return v
+    } catch { /* ignore */ }
+    return 'en'
+  })
+  const langCfg = LANGUAGES[language]
+  const scrollRef = useRef<HTMLDivElement>(null)
 
-  const speakText = useCallback((text: string, index: number) => {
-    if (!ttsSupported) return
-    const clean = text.replace(/\*\*(.*?)\*\*/g, '$1').replace(/\n+/g, ' ').trim()
-    window.speechSynthesis.cancel()
-    setIsPaused(false)
-    setSpeakingIndex(index)
-    const utter = new SpeechSynthesisUtterance(clean)
-    utter.lang = 'en-US'
-    utter.onend = () => { setSpeakingIndex(null); setIsPaused(false) }
-    utter.onerror = () => { setSpeakingIndex(null); setIsPaused(false) }
-    utter.onpause = () => setIsPaused(true)
-    utter.onresume = () => setIsPaused(false)
-    window.speechSynthesis.speak(utter)
-  }, [])
-
-  const pauseSpeech = useCallback(() => {
-    if (!ttsSupported || speakingIndex === null) return
-    window.speechSynthesis.pause()
-    setIsPaused(true)
-  }, [speakingIndex])
-
-  const resumeSpeech = useCallback(() => {
-    if (!ttsSupported || !isPaused) return
-    window.speechSynthesis.resume()
-    setIsPaused(false)
-  }, [isPaused])
-
-  const stopSpeech = useCallback(() => {
-    if (!ttsSupported) return
-    window.speechSynthesis.cancel()
-    setSpeakingIndex(null)
-    setIsPaused(false)
-  }, [])
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(messages))
-    endRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
-
-  // Cancel any speech when navigating away
-  useEffect(() => () => { if (ttsSupported) window.speechSynthesis.cancel() }, [])
-
-  const handleSpeechResult = useCallback((text: string) => {
-    setInput((prev) => (prev ? prev + ' ' + text : text))
-  }, [])
-  const { listening, supported: speechSupported, error: speechError, toggle: toggleMic } =
-    useSpeechRecognition(handleSpeechResult)
-
+  const setLanguage = (lang: Language) => {
+    setLanguageState(lang)
+    try { localStorage.setItem(LANGUAGE_KEY, lang) } catch { /* ignore */ }
+    if (ttsSupported) window.speechSynthesis.cancel()
+  }
   const toggleVoiceMode = () => {
     setVoiceMode((v) => {
       const next = !v
@@ -164,216 +195,554 @@ export default function AdminChatPage() {
     })
   }
 
-  const submit = async () => {
+  useEffect(() => () => { if (ttsSupported) window.speechSynthesis.cancel() }, [])
+
+  const handleSpeechResult = useCallback((text: string) => {
+    setInput((prev) => (prev ? prev + ' ' + text : text))
+  }, [])
+  const { listening, supported: speechSupported, toggle: toggleSpeech, error: speechError, clearError } =
+    useSpeechRecognition(handleSpeechResult, langCfg.speechLang)
+
+  const scrollToBottom = useCallback(() => {
+    setTimeout(() => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight }, 50)
+  }, [])
+  useEffect(() => { scrollToBottom() }, [messages.length, isTyping, scrollToBottom])
+
+  const [showScrollBtn, setShowScrollBtn] = useState(false)
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const onScroll = () => setShowScrollBtn(el.scrollHeight - el.scrollTop - el.clientHeight > 160)
+    el.addEventListener('scroll', onScroll)
+    onScroll()
+    return () => el.removeEventListener('scroll', onScroll)
+  }, [])
+
+  const persist = (id: string, title: string, msgs: ChatMessage[]) => {
+    setSessions((prev) => {
+      const others = prev.filter((s) => s.id !== id)
+      const next = [{ id, title, messages: msgs }, ...others]
+      saveSessions(next)
+      return next
+    })
+  }
+
+  const handleSend = async () => {
     const text = input.trim()
-    if (!text || loading) return
+    if (!text || isTyping) return
     setInput('')
-    setError(null)
-    const next: AdminChatMessage[] = [...messages, { role: 'user', content: text }]
-    setMessages(next)
-    setLoading(true)
+
+    const userMsg: ChatMessage = { id: Date.now(), role: 'user', content: text, created_at: new Date().toISOString() }
+    const withUser = [...messages.filter((m) => m.id !== 'welcome'), userMsg]
+    setMessages(withUser)
+    setIsTyping(true)
+
+    const history: AdminChatMessage[] = messages
+      .filter((m) => m.id !== 'welcome')
+      .map((m) => ({ role: m.role, content: m.content }))
+
+    let replyMsg: ChatMessage
     try {
-      const res = await sendAdminChat(text, messages)
-      const assistantIndex = next.length // index of the assistant message we're about to append
-      setMessages([...next, { role: 'assistant', content: res.response }])
-      if (voiceMode) speakText(res.response, assistantIndex)
-    } catch (e: unknown) {
-      const msg =
-        (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail
-        ?? 'Something went wrong'
-      setError(typeof msg === 'string' ? msg : 'Something went wrong')
-      setMessages(messages)
+      const messageWithHint = language === 'en' ? text : `${langCfg.instruction}\n\n${text}`
+      const res = await sendAdminChat(messageWithHint, history)
+      replyMsg = { id: Date.now() + 1, role: 'assistant', content: res.response, created_at: new Date().toISOString() }
+      if (voiceMode) tts.speak(replyMsg.id, res.response, langCfg.speechLang)
+    } catch (err) {
+      const anyErr = err as { response?: { data?: { detail?: unknown }, status?: number }, message?: string }
+      let detail = anyErr.message ?? 'unknown error'
+      const d = anyErr.response?.data?.detail
+      if (typeof d === 'string') detail = d
+      if (anyErr.response?.status) detail = `${anyErr.response.status}: ${detail}`
+      replyMsg = { id: Date.now() + 1, role: 'assistant', content: `⚠️ ${detail}`, created_at: new Date().toISOString() }
     } finally {
-      setLoading(false)
+      setIsTyping(false)
     }
+
+    const full = [...withUser, replyMsg]
+    setMessages(full)
+    const id = activeId ?? `admin-${Date.now()}`
+    if (!activeId) setActiveId(id)
+    const title = sessions.find((s) => s.id === id)?.title ?? truncate(text)
+    persist(id, title, full)
   }
 
-  const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      submit()
-    }
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void handleSend() }
   }
 
-  const clearChat = () => {
-    setMessages([])
-    localStorage.removeItem(STORAGE_KEY)
+  const handleEditMessage = (msg: ChatMessage) => {
+    if (msg.role !== 'user' || isTyping) return
     if (ttsSupported) window.speechSynthesis.cancel()
+    const idx = messages.findIndex((m) => m.id === msg.id)
+    if (idx < 0) return
+    const truncated = messages.slice(0, idx)
+    const ensured = truncated.length === 0 ? [WELCOME] : truncated
+    setMessages(ensured)
+    setInput(msg.content)
+    if (activeId) {
+      const title = sessions.find((s) => s.id === activeId)?.title ?? truncate(msg.content)
+      persist(activeId, title, ensured)
+    }
   }
+
+  const handleNewChat = () => { setActiveId(null); setMessages([WELCOME]); setSidebarOpen(false) }
+  const handleSelect = (id: string) => {
+    const s = sessions.find((x) => x.id === id)
+    if (s) { setActiveId(id); setMessages(s.messages.length ? s.messages : [WELCOME]) }
+    setSidebarOpen(false)
+  }
+  const handleDelete = (id: string) => {
+    setSessions((prev) => {
+      const next = prev.filter((s) => s.id !== id)
+      saveSessions(next)
+      return next
+    })
+    if (activeId === id) handleNewChat()
+  }
+
+  const conversationStarted = messages.some((m) => m.id !== 'welcome')
+  const today = new Date().toLocaleDateString(undefined, {
+    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+  })
+
+  const sidebar = (
+    <SidebarPanel sessions={sessions} activeId={activeId} onNew={handleNewChat} onSelect={handleSelect} onDelete={handleDelete} />
+  )
 
   return (
-    <div className="h-full flex flex-col">
-      <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-            <Sparkles className="size-6 text-admin-accent" /> Admin Assistant
-          </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Read-only Q&amp;A. Type or speak — toggle Voice for spoken replies.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {ttsSupported && (
-            <Button
-              onClick={toggleVoiceMode}
-              variant={voiceMode ? 'default' : 'outline'}
-              size="sm"
-              className="gap-1.5"
-              title={voiceMode ? 'Voice replies ON — click to turn off' : 'Voice replies OFF — click to turn on'}
+    <div className="flex h-full" style={{ backgroundColor: C.bgPage }}>
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Header */}
+        <header className="flex items-center gap-2 px-5 py-3.5 border-b flex-shrink-0" style={{ borderColor: C.borderSoft, backgroundColor: C.bgPage }}>
+          <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
+            <SheetTrigger asChild>
+              <button className="h-9 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-xs font-medium transition-colors hover:bg-black/5" style={{ color: C.textBody }} title="Chat history">
+                <PanelLeftOpen className="size-4" />
+                <span className="hidden sm:inline">History</span>
+              </button>
+            </SheetTrigger>
+            <SheetContent side="left" className="p-0 w-80" style={{ backgroundColor: C.bgSidebar }}>
+              {sidebar}
+            </SheetContent>
+          </Sheet>
+
+          <div className="flex-1 min-w-0 flex items-center justify-center gap-2.5">
+            <div className="size-8 rounded-md flex items-center justify-center flex-shrink-0" style={{ background: `linear-gradient(135deg, ${C.navy}, ${C.navySoft})` }}>
+              <Sparkles className="size-4" style={{ color: C.sand }} />
+            </div>
+            <div className="min-w-0 leading-tight">
+              <p className="text-[10px] tracking-[0.2em] uppercase font-semibold" style={{ color: C.gold }}>Admin Assistant</p>
+              <p className="text-xs truncate" style={{ color: C.textMuted }}>Administration</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={handleNewChat}
+              className="h-9 px-3 rounded-lg inline-flex items-center gap-1.5 text-xs font-semibold transition-all hover:shadow-md"
+              style={{ background: `linear-gradient(135deg, ${C.navy}, ${C.navySoft})`, color: '#fff' }}
+              title="Start a new chat"
             >
-              {voiceMode ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
-              <span className="hidden sm:inline text-xs">{voiceMode ? 'Voice On' : 'Voice Off'}</span>
-            </Button>
-          )}
-          {messages.length > 0 && (
-            <Button variant="ghost" size="sm" onClick={clearChat} className="gap-1.5">
-              <Trash2 className="size-4" /> Clear
-            </Button>
-          )}
-        </div>
-      </div>
+              <Plus className="size-3.5" />
+              <span className="hidden sm:inline">New chat</span>
+            </button>
 
-      <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
-        {messages.length === 0 && (
-          <Card className="p-6 max-w-2xl mx-auto">
-            <p className="font-medium mb-2">Try asking…</p>
-            <ul className="text-sm text-muted-foreground space-y-1">
-              <li>• "How many students are in the CCE department?"</li>
-              <li>• "List all deans"</li>
-              <li>• "Show me suspended students"</li>
-              <li>• "Which professors specialize in machine learning?"</li>
-            </ul>
-          </Card>
-        )}
-
-        {messages.map((m, i) => (
-          <div
-            key={i}
-            className={`flex gap-3 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
-          >
-            {m.role === 'assistant' && (
-              <div className="size-8 rounded-full bg-admin-accent flex items-center justify-center flex-shrink-0">
-                <Sparkles className="size-4 text-white" />
-              </div>
-            )}
-            <div className="max-w-2xl flex flex-col items-start gap-1.5">
-              <div
-                className={`rounded-lg px-4 py-2.5 text-sm whitespace-pre-wrap ${
-                  m.role === 'user'
-                    ? 'bg-admin-accent text-white self-end'
-                    : 'bg-card border border-border'
-                }`}
+            <div className="relative flex items-center">
+              <Languages className="size-3.5 absolute left-2.5 pointer-events-none" style={{ color: C.textMuted }} />
+              <select
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as Language)}
+                className="h-9 pl-7 pr-6 rounded-lg text-xs font-medium cursor-pointer appearance-none transition-colors hover:bg-black/5"
+                style={{ backgroundColor: 'transparent', color: C.text }}
+                title="Reply language"
               >
-                {m.content}
-              </div>
-              {m.role === 'assistant' && ttsSupported && (
-                <div className="flex items-center gap-1">
-                  {speakingIndex === i ? (
-                    <>
-                      {isPaused ? (
-                        <button
-                          type="button"
-                          onClick={resumeSpeech}
-                          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground px-1.5 py-0.5 rounded border border-border"
-                          title="Resume"
-                        >
-                          <Play className="size-3" /> Resume
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={pauseSpeech}
-                          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground px-1.5 py-0.5 rounded border border-border"
-                          title="Pause"
-                        >
-                          <Pause className="size-3" /> Pause
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={stopSpeech}
-                        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground px-1.5 py-0.5 rounded border border-border"
-                        title="Stop"
-                      >
-                        <Square className="size-3" /> Stop
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => speakText(m.content, i)}
-                      className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground px-1.5 py-0.5 rounded border border-border"
-                      title="Speak this reply"
-                    >
-                      <Volume2 className="size-3" /> Speak
-                    </button>
-                  )}
+                {(Object.keys(LANGUAGES) as Language[]).map((k) => (
+                  <option key={k} value={k}>{LANGUAGES[k].flag} {LANGUAGES[k].label}</option>
+                ))}
+              </select>
+              <ChevronDown className="size-3 absolute right-2 pointer-events-none" style={{ color: C.textMuted }} />
+            </div>
+
+            {ttsSupported && (
+              <button
+                onClick={toggleVoiceMode}
+                className="size-9 rounded-lg inline-flex items-center justify-center transition-all"
+                style={voiceMode
+                  ? { background: `linear-gradient(135deg, ${C.navy}, ${C.navySoft})`, color: '#fff' }
+                  : { color: C.textBody }}
+                title={voiceMode ? 'Voice replies on (click to mute)' : 'Voice replies off (click to enable)'}
+              >
+                {voiceMode ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Conversation / hero */}
+        <div className="flex-1 relative min-h-0">
+          <div ref={scrollRef} className="absolute inset-0 overflow-y-auto overflow-x-hidden">
+            <div className="max-w-3xl mx-auto px-5 py-8">
+              {!conversationStarted ? (
+                <Hero greeting={greeting()} date={today} onSuggest={(p) => setInput(p)} />
+              ) : (
+                <div className="space-y-5">
+                  {messages.filter((m) => m.id !== 'welcome').map((m) => (
+                    <Bubble key={m.id} message={m} speechLang={langCfg.speechLang} voiceMode={voiceMode} onEdit={handleEditMessage} tts={tts} />
+                  ))}
+                  {isTyping && <TypingBubble />}
                 </div>
               )}
             </div>
-            {m.role === 'user' && (
-              <div className="size-8 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center flex-shrink-0">
-                <UserIcon className="size-4" />
+          </div>
+
+          {showScrollBtn && (
+            <button
+              onClick={scrollToBottom}
+              className="absolute bottom-4 right-4 rounded-full size-10 flex items-center justify-center z-10 transition-transform hover:scale-105"
+              style={{ backgroundColor: C.navy, color: '#fff', boxShadow: '0 6px 18px -4px rgba(31,42,56,0.35)' }}
+              title="Jump to latest"
+            >
+              <ChevronDown className="size-4.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Input */}
+        <div className="px-5 pb-5 pt-3 flex-shrink-0" style={{ backgroundColor: C.bgPage }}>
+          <div className="max-w-3xl mx-auto">
+            {listening && (
+              <div className="mb-2 flex items-center gap-2 text-xs font-medium" style={{ color: '#c0392b' }}>
+                <span className="relative flex size-2.5">
+                  <span className="absolute inline-flex size-full rounded-full opacity-60 animate-ping" style={{ backgroundColor: '#e74c3c' }} />
+                  <span className="relative inline-flex size-2.5 rounded-full" style={{ backgroundColor: '#e74c3c' }} />
+                </span>
+                Listening… speak now
               </div>
             )}
-          </div>
-        ))}
+            {speechError && (
+              <div className="mb-2 flex items-center justify-between gap-2 text-xs rounded-md px-3 py-2" style={{ backgroundColor: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca' }}>
+                <span>{speechError}</span>
+                <button onClick={clearError} className="font-bold opacity-70 hover:opacity-100">✕</button>
+              </div>
+            )}
 
-        {loading && (
-          <div className="flex gap-3 justify-start">
-            <div className="size-8 rounded-full bg-admin-accent flex items-center justify-center">
-              <Sparkles className="size-4 text-white" />
+            <div className="rounded-2xl p-2 flex items-end gap-2 transition-shadow focus-within:shadow-lg" style={{ backgroundColor: C.bgCard, border: `1px solid ${C.border}`, boxShadow: '0 2px 8px -4px rgba(31,42,56,0.08)' }}>
+              <Textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={listening ? 'Listening…' : 'Ask about the university, or ask me to post an announcement…'}
+                className="flex-1 min-h-[44px] max-h-40 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 text-sm px-2 py-2.5"
+                style={{ color: C.text }}
+                rows={1}
+              />
+              {speechSupported && (
+                <button
+                  onClick={toggleSpeech}
+                  className={cn('size-10 rounded-xl flex-shrink-0 inline-flex items-center justify-center transition-all', listening && 'animate-pulse')}
+                  style={listening
+                    ? { backgroundColor: '#e74c3c', color: '#fff' }
+                    : { backgroundColor: C.bgCardSoft, color: C.navy, border: `1px solid ${C.border}` }}
+                  title={listening ? 'Stop listening' : 'Voice input'}
+                >
+                  {listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
+                </button>
+              )}
+              <button
+                onClick={() => void handleSend()}
+                disabled={!input.trim() || isTyping}
+                className="size-10 rounded-xl flex-shrink-0 inline-flex items-center justify-center transition-all disabled:opacity-40 hover:scale-105 disabled:hover:scale-100"
+                style={{ background: `linear-gradient(135deg, ${C.navy}, ${C.navySoft})`, color: '#fff' }}
+                title="Send"
+              >
+                <Send className="size-4" />
+              </button>
             </div>
-            <div className="bg-card border border-border rounded-lg px-4 py-2.5 text-sm">
-              <span className="inline-flex gap-1">
-                <span className="size-1.5 rounded-full bg-muted-foreground animate-bounce [animation-delay:0ms]" />
-                <span className="size-1.5 rounded-full bg-muted-foreground animate-bounce [animation-delay:150ms]" />
-                <span className="size-1.5 rounded-full bg-muted-foreground animate-bounce [animation-delay:300ms]" />
-              </span>
-            </div>
+            <p className="text-[10px] text-center mt-2" style={{ color: C.textMuted }}>
+              AI can post announcements (with confirmation) · everything else is read-only
+            </p>
           </div>
-        )}
+        </div>
+      </div>
+    </div>
+  )
+}
 
-        {(error || speechError) && (
-          <div className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md max-w-2xl mx-auto">
-            {error || speechError}
-          </div>
-        )}
+// ─── Hero ───────────────────────────────────────────────────────────────────
+function Hero({ greeting, date, onSuggest }: { greeting: string; date: string; onSuggest: (p: string) => void }) {
+  return (
+    <div className="py-4 sm:py-6">
+      <div className="text-center mb-6">
+        {/* Admin crest */}
+        <div
+          className="relative inline-flex size-16 rounded-2xl items-center justify-center mb-4"
+          style={{ background: `linear-gradient(135deg, ${C.navyDark}, ${C.navy} 55%, ${C.navySoft})`, boxShadow: '0 12px 30px -8px rgba(31,42,56,0.45)' }}
+        >
+          <Shield className="size-7" style={{ color: C.sand }} />
+          <span
+            className="absolute -bottom-1.5 -right-1.5 size-7 rounded-full flex items-center justify-center"
+            style={{ background: `linear-gradient(135deg, ${C.gold}, ${C.goldDark})`, border: `2px solid ${C.bgPage}` }}
+          >
+            <Sparkles className="size-3.5" style={{ color: '#fff' }} />
+          </span>
+        </div>
 
-        <div ref={endRef} />
+        {/* Portal badge */}
+        <div className="flex justify-center mb-3">
+          <span
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[10px] tracking-[0.22em] uppercase font-semibold"
+            style={{ color: C.gold, backgroundColor: C.bgCardSoft, border: `1px solid ${C.border}` }}
+          >
+            <span className="size-1.5 rounded-full" style={{ backgroundColor: C.gold }} />
+            Office of Administration
+          </span>
+        </div>
+
+        <h1 className="font-serif" style={{ color: C.navyDark, fontSize: 'clamp(1.75rem, 4vw, 2.5rem)', lineHeight: 1.08 }}>
+          {greeting},
+        </h1>
+        <h1 className="font-serif mb-2" style={{ fontSize: 'clamp(1.75rem, 4vw, 2.5rem)', lineHeight: 1.08 }}>
+          <span style={{ color: C.gold }}>Administrator</span>
+        </h1>
+
+        {/* Gold diamond rule */}
+        <div className="flex items-center justify-center gap-3 my-3">
+          <span className="h-px w-8" style={{ backgroundColor: C.border }} />
+          <span className="h-1.5 w-1.5 rotate-45" style={{ backgroundColor: C.gold }} />
+          <span className="h-px w-8" style={{ backgroundColor: C.border }} />
+        </div>
+
+        <p className="text-[13px] font-medium" style={{ color: C.textBody }}>How can I help you run the university today?</p>
+        <p className="text-xs mt-0.5" style={{ color: C.textMuted }}>{date}</p>
       </div>
 
-      <div className="px-6 py-4 border-t border-border">
-        <div className="flex gap-2 max-w-3xl mx-auto">
-          <Input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={onKey}
-            placeholder={listening ? 'Listening…' : 'Ask anything, or hit the mic…'}
-            disabled={loading}
-            className="flex-1"
-          />
-          <Button
-            onClick={submit}
-            disabled={loading || !input.trim()}
-            className="gap-2"
-          >
-            <Send className="size-4" /> Send
-          </Button>
-          {speechSupported && (
-            <Button
-              type="button"
-              variant={listening ? 'destructive' : 'outline'}
-              size="icon"
-              onClick={toggleMic}
-              disabled={loading}
-              title={listening ? 'Stop listening' : 'Voice input'}
-            >
-              {listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
-            </Button>
+      <div className="text-center mb-3 mt-5">
+        <p className="text-[10px] tracking-[0.3em] uppercase font-semibold" style={{ color: C.gold }}>Start a conversation</p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {SUGGESTIONS.map((s) => (
+          <SuggestionCard key={s.label} icon={s.icon} label={s.label} prompt={s.prompt} onClick={() => onSuggest(s.prompt)} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function SuggestionCard({ icon: Icon, label, prompt, onClick }: { icon: React.ComponentType<{ className?: string }>; label: string; prompt: string; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="group text-left rounded-lg px-3 py-2.5 transition-all hover:-translate-y-0.5"
+      style={{ backgroundColor: C.bgCard, border: `1px solid ${C.border}`, boxShadow: '0 1px 2px rgba(31,42,56,0.04)' }}
+    >
+      <div className="flex items-start gap-2.5">
+        <div className="size-7 rounded-md flex items-center justify-center flex-shrink-0" style={{ backgroundColor: C.bgCardSoft, color: C.navy }}>
+          <Icon className="size-3.5" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-[10px] tracking-[0.18em] uppercase font-semibold" style={{ color: C.gold }}>{label}</p>
+          <p className="text-xs leading-snug mt-0.5" style={{ color: C.textBody }}>{prompt}</p>
+        </div>
+      </div>
+    </button>
+  )
+}
+
+// ─── Bubbles ──────────────────────────────────────────────────────────────────
+function Bubble({ message, speechLang, voiceMode, onEdit, tts }: {
+  message: ChatMessage
+  speechLang: string
+  voiceMode: boolean
+  onEdit?: (message: ChatMessage) => void
+  tts: TtsState
+}) {
+  const isUser = message.role === 'user'
+  const [copied, setCopied] = useState(false)
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(message.content)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {/* ignore */}
+  }
+  const isSpeakingThis = tts.speakingId === message.id
+
+  return (
+    <div className={cn('flex gap-3 items-start', isUser ? 'justify-end' : 'justify-start')}>
+      {!isUser && (
+        <div className="size-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: `linear-gradient(135deg, ${C.navy}, ${C.navySoft})` }}>
+          <Sparkles className="size-3.5" style={{ color: C.sand }} />
+        </div>
+      )}
+      <div className={cn('flex flex-col group', isUser && 'items-end')} style={{ maxWidth: 'min(80%, 36rem)' }}>
+        <div
+          className="px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words"
+          style={isUser
+            ? { backgroundColor: C.userBubble, color: '#fff', borderRadius: '18px 18px 6px 18px', boxShadow: '0 2px 6px -2px rgba(31,42,56,0.2)' }
+            : { backgroundColor: C.aiBubble, color: C.text, border: `1px solid ${C.border}`, borderRadius: '18px 18px 18px 6px', boxShadow: '0 1px 3px rgba(31,42,56,0.05)' }}
+        >
+          <FormattedText text={message.content} />
+        </div>
+        <div className={cn('mt-1.5 mx-1 inline-flex items-center gap-2 text-[11px] transition-opacity duration-150', 'opacity-0 group-hover:opacity-100 focus-within:opacity-100')} style={{ color: C.textMuted }}>
+          <button onClick={handleCopy} className="inline-flex items-center gap-1 hover:underline" title="Copy message">
+            {copied ? <><Check className="size-3" /> Copied</> : <><Copy className="size-3" /> Copy</>}
+          </button>
+          {isUser && onEdit && (
+            <button onClick={() => onEdit(message)} className="inline-flex items-center gap-1 hover:underline" title="Edit & resend">
+              <Pencil className="size-3" /> Edit
+            </button>
+          )}
+          {!isUser && message.content.length > 30 && !voiceMode && tts.supported && (
+            isSpeakingThis ? (
+              <>
+                {tts.paused ? (
+                  <button onClick={tts.resume} className="inline-flex items-center gap-1 hover:underline" title="Resume"><Play className="size-3" /> Resume</button>
+                ) : (
+                  <button onClick={tts.pause} className="inline-flex items-center gap-1 hover:underline" title="Pause"><Pause className="size-3" /> Pause</button>
+                )}
+                <button onClick={tts.stop} className="inline-flex items-center gap-1 hover:underline" title="Stop"><Square className="size-3" /> Stop</button>
+              </>
+            ) : (
+              <button onClick={() => tts.speak(message.id, message.content, speechLang)} className="inline-flex items-center gap-1 hover:underline" title="Read aloud">
+                <Volume2 className="size-3" /> Listen
+              </button>
+            )
           )}
         </div>
       </div>
+      {isUser && (
+        <div className="size-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor: C.bgCardSoft, color: C.navy, border: `1px solid ${C.border}` }}>
+          <span className="text-xs font-semibold">You</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function FormattedText({ text }: { text: string }) {
+  const parts = useMemo(() => {
+    const out: Array<{ b: boolean; s: string }> = []
+    const re = /\*\*(.+?)\*\*/g
+    let i = 0
+    let m: RegExpExecArray | null
+    while ((m = re.exec(text)) !== null) {
+      if (m.index > i) out.push({ b: false, s: text.slice(i, m.index) })
+      out.push({ b: true, s: m[1] ?? '' })
+      i = m.index + m[0].length
+    }
+    if (i < text.length) out.push({ b: false, s: text.slice(i) })
+    return out
+  }, [text])
+  return <>{parts.map((p, idx) => p.b ? <strong key={idx}>{p.s}</strong> : <span key={idx}>{p.s}</span>)}</>
+}
+
+function TypingBubble() {
+  return (
+    <div className="flex gap-3 items-start">
+      <div className="size-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: `linear-gradient(135deg, ${C.navy}, ${C.navySoft})` }}>
+        <Sparkles className="size-3.5" style={{ color: C.sand }} />
+      </div>
+      <div className="px-4 py-3 inline-flex items-center gap-1.5" style={{ backgroundColor: C.aiBubble, border: `1px solid ${C.border}`, borderRadius: '18px 18px 18px 6px' }}>
+        {[0, 150, 300].map((d) => (
+          <span key={d} className="size-2 rounded-full animate-bounce" style={{ backgroundColor: C.navySoft, animationDelay: `${d}ms` }} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ─── Sidebar (sessions drawer) ──────────────────────────────────────────────
+function SidebarPanel({ sessions, activeId, onNew, onSelect, onDelete }: {
+  sessions: AdminSession[]
+  activeId: string | null
+  onNew: () => void
+  onSelect: (id: string) => void
+  onDelete: (id: string) => void
+}) {
+  const grouped = useMemo(() => {
+    const today = { label: 'Today', items: [] as AdminSession[] }
+    const yesterday = { label: 'Yesterday', items: [] as AdminSession[] }
+    const thisWeek = { label: 'This week', items: [] as AdminSession[] }
+    const earlier = { label: 'Earlier', items: [] as AdminSession[] }
+    const groups = [today, yesterday, thisWeek, earlier]
+    const now = Date.now()
+    const day = 86400000
+    for (const s of sessions) {
+      const age = now - sessionTimestamp(s)
+      if (age < day) today.items.push(s)
+      else if (age < 2 * day) yesterday.items.push(s)
+      else if (age < 7 * day) thisWeek.items.push(s)
+      else earlier.items.push(s)
+    }
+    return groups.filter((g) => g.items.length > 0)
+  }, [sessions])
+
+  return (
+    <div className="flex flex-col w-full h-full">
+      <div className="p-3 border-b" style={{ borderColor: C.borderSoft }}>
+        <button
+          onClick={onNew}
+          className="w-full h-10 rounded-lg inline-flex items-center gap-2 px-3 text-sm font-medium transition-all hover:shadow-md"
+          style={{ background: `linear-gradient(135deg, ${C.navy}, ${C.navySoft})`, color: '#fff' }}
+        >
+          <Plus className="size-4" /> New chat
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-2 py-3">
+        {sessions.length === 0 ? (
+          <div className="px-3 py-8 text-center">
+            <MessageSquare className="size-6 mx-auto mb-2 opacity-40" style={{ color: C.navy }} />
+            <p className="text-xs" style={{ color: C.textMuted }}>Your conversations will appear here.</p>
+          </div>
+        ) : (
+          grouped.map((g) => (
+            <div key={g.label} className="mb-3">
+              <p className="text-[10px] tracking-[0.2em] uppercase font-semibold px-2 mb-1.5" style={{ color: C.textMuted }}>{g.label}</p>
+              <ul>
+                {g.items.map((s) => (
+                  <li key={s.id}>
+                    <SessionRow active={s.id === activeId} title={s.title} onSelect={() => onSelect(s.id)} onDelete={() => onDelete(s.id)} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className="p-3 border-t flex items-center gap-2.5" style={{ borderColor: C.borderSoft }}>
+        <div className="size-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: `linear-gradient(135deg, ${C.navy}, ${C.navySoft})`, color: '#fff' }}>
+          <Shield className="size-4" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold truncate" style={{ color: C.navyDark }}>Administrator</p>
+          <p className="text-[11px] truncate" style={{ color: C.textMuted }}>Admin Panel</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function SessionRow({ active, title, onSelect, onDelete }: { active: boolean; title: string; onSelect: () => void; onDelete: () => void }) {
+  return (
+    <div
+      className="group flex items-center gap-2 rounded-md px-2.5 py-2 cursor-pointer transition-colors"
+      style={active ? { backgroundColor: 'rgba(184, 148, 108, 0.16)' } : {}}
+      onClick={onSelect}
+      onMouseEnter={(e) => { if (!active) e.currentTarget.style.backgroundColor = C.bgHover }}
+      onMouseLeave={(e) => { if (!active) e.currentTarget.style.backgroundColor = '' }}
+    >
+      <MessageSquare className="size-3.5 flex-shrink-0" style={{ color: active ? C.gold : C.textMuted }} />
+      <span className="flex-1 text-xs truncate" style={{ color: active ? C.navyDark : C.text, fontWeight: active ? 600 : 500 }}>{title}</span>
+      <button
+        onClick={(e) => { e.stopPropagation(); onDelete() }}
+        className="opacity-0 group-hover:opacity-100 transition-opacity size-6 rounded inline-flex items-center justify-center hover:bg-red-50"
+        title="Delete chat"
+      >
+        <Trash2 className="size-3" style={{ color: '#c0392b' }} />
+      </button>
     </div>
   )
 }

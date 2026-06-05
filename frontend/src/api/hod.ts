@@ -2,7 +2,7 @@ import client from './client'
 import type {
   HodProfile, HodDepartmentStats, HodAnalytics,
   HodDepartmentProfessor, HodProfessorDetail,
-  HodDepartmentStudent, HodStudentDetail,HodDepartmentCourse, HodCourseDetail,HodDepartmentSchedule,
+  HodDepartmentStudent, HodStudentDetail,HodDepartmentCourse, HodCourseDetail,HodDepartmentSchedule,HodDepartmentExam,
 } from '@/types'
 
 export const getProfile = async (): Promise<HodProfile> => {
@@ -67,4 +67,11 @@ export const getDepartmentSchedule = async (): Promise<HodDepartmentSchedule> =>
     '/api/department-heads/department/schedule',
   )
   return data
+}
+export const getDepartmentExams = async (): Promise<HodDepartmentExam[]> => {
+  const { data } = await client.get<{ exams: HodDepartmentExam[] }>(
+    '/api/department-heads/department/exams',
+    { params: { when: 'all' } },
+  )
+  return data.exams
 }

@@ -15,6 +15,7 @@ import {
 } from '@/hooks/queries/use-professor-queries'
 import type { Announcement } from '@/types'
 import { cn } from '@/lib/utils'
+import { ThemeToggle } from '@/components/theme-toggle'
 
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000
 const SEEN_KEY = 'iul-prof-seen-announcements'
@@ -58,13 +59,14 @@ const PRIORITY_CONFIG = {
   low:    { icon: Info,          color: 'text-blue-500',  bg: 'bg-blue-50',  border: 'border-blue-200',  label: 'Low'    },
 } as const
 
-const IUL_NAVY = '#2f3d4d'
-const IUL_NAVY_DARK = '#1f2a38'
-const IUL_ACCENT_DARK = '#4d6b80'
-const BG_CREAM = '#f0ead9'
-const GOLD = '#b8946c'
-const TEXT_BODY = '#4a5568'
-const BORDER = '#ece4cf'
+const IUL_NAVY = 'var(--iul-navy)'
+const IUL_NAVY_DARK = 'var(--iul-navy-dark)'
+const IUL_ACCENT_DARK = 'var(--iul-navy-soft)'
+const BG_CREAM = 'var(--iul-bg-page)'
+const GOLD = 'var(--iul-gold)'
+const TEXT_BODY = 'var(--iul-text-body)'
+const BORDER = 'var(--iul-border)'
+const CARD = 'var(--iul-bg-card)'
 
 const NAV = [
   { to: '/professor/assistant', icon: Sparkles, label: 'AI Assistant' },
@@ -96,7 +98,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     : '—'
 
   return (
-    <div className="flex flex-col h-full" style={{ backgroundColor: '#ffffff', borderRight: `1px solid ${BORDER}` }}>
+    <div className="flex flex-col h-full" style={{ backgroundColor: CARD, borderRight: `1px solid ${BORDER}` }}>
       {/* Inline profile — gradient avatar with initials (brand row removed) */}
       <div className="px-5 pt-6 pb-5 flex items-center gap-3" style={{ borderBottom: `1px solid ${BORDER}` }}>
         <div
@@ -167,6 +169,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <LogOut className="size-4" style={{ color: IUL_ACCENT_DARK }} />
           Sign Out
         </button>
+        <ThemeToggle />
         <HeaderBell />
       </div>
     </div>
@@ -341,7 +344,7 @@ export default function ProfessorLayout() {
             sidebar's brand row, so on desktop we drop the top strip entirely. */}
         <header
           className="md:hidden flex items-center gap-3 px-4 py-3"
-          style={{ backgroundColor: '#ffffff', borderBottom: `1px solid ${BORDER}` }}
+          style={{ backgroundColor: CARD, borderBottom: `1px solid ${BORDER}` }}
         >
           <button
             onClick={() => setOpen(true)}

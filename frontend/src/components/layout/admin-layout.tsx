@@ -15,6 +15,16 @@ import {
   CalendarRange, Layers, KeyRound,
 } from 'lucide-react'
 
+// Shared IUL theme tokens — matches the Student / Dean / HoD portal sidebars.
+const IUL_NAVY = 'var(--iul-navy)'
+const IUL_NAVY_DARK = 'var(--iul-navy-dark)'
+const IUL_NAVY_SOFT = 'var(--iul-navy-soft)'
+const GOLD = 'var(--iul-gold)'
+const SAND = 'var(--iul-sand)'
+const TEXT_BODY = 'var(--iul-text-body)'
+const BORDER = 'var(--iul-border)'
+const CARD = 'var(--iul-bg-card)'
+
 const NAV = [
   { to: '/admin/dashboard', icon: LayoutGrid, label: 'Dashboard' },
   { to: '/admin/students', icon: Users, label: 'Students' },
@@ -76,7 +86,7 @@ function ProfilePopover({ open, onClose }: { open: boolean; onClose: () => void 
           ) : me ? (
             <div className="space-y-4">
               <div className="flex items-center gap-3">
-                <div className="size-12 rounded-full bg-admin-accent flex items-center justify-center flex-shrink-0">
+                <div className="size-12 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: `linear-gradient(135deg, ${IUL_NAVY}, ${IUL_NAVY_SOFT})` }}>
                   <Shield className="size-6 text-white" />
                 </div>
                 <div className="flex-1 min-w-0">
@@ -141,60 +151,79 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   }
 
   return (
-    <aside className="flex flex-col h-full w-64 bg-slate-900 dark:bg-slate-950 text-slate-100">
-      {/* Logo */}
-      <div className="flex items-center gap-3 px-5 py-5 border-b border-slate-700">
-        <div className="size-9 bg-admin-accent rounded-lg flex items-center justify-center flex-shrink-0">
-          <Shield className="size-5 text-white" />
+    <aside className="flex flex-col h-full w-64" style={{ backgroundColor: CARD, borderRight: `1px solid ${BORDER}` }}>
+      {/* Brand */}
+      <div className="flex items-center gap-3 px-5 py-5" style={{ borderBottom: `1px solid ${BORDER}` }}>
+        <div
+          className="size-9 rounded-lg flex items-center justify-center flex-shrink-0"
+          style={{ background: `linear-gradient(135deg, ${IUL_NAVY}, ${IUL_NAVY_SOFT})` }}
+        >
+          <Shield className="size-5" style={{ color: SAND }} />
         </div>
-        <div>
-          <p className="text-sm font-bold leading-tight">IUL Assistant</p>
-          <p className="text-xs text-slate-400">Admin Panel</p>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold leading-tight" style={{ color: IUL_NAVY_DARK }}>IUL Assistant</p>
+          <p className="text-[10px] tracking-[0.22em] uppercase mt-0.5" style={{ color: GOLD }}>Admin Panel</p>
         </div>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 py-4 px-3 space-y-1">
+      <nav className="flex-1 py-5 px-3 space-y-0.5 overflow-y-auto">
+        <p className="text-[10px] tracking-[0.3em] uppercase font-semibold px-3 pb-3" style={{ color: GOLD }}>
+          Management
+        </p>
         {NAV.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}
             onClick={onNavigate}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
-                isActive
-                  ? 'bg-admin-accent text-white'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white',
-              )
+            end={to === '/admin/dashboard'}
+            className="relative flex items-center gap-3 pl-3 pr-3 py-2.5 rounded-lg text-[13px] font-medium transition-all overflow-hidden"
+            style={({ isActive }) =>
+              isActive
+                ? {
+                    background: `linear-gradient(135deg, ${IUL_NAVY}, ${IUL_NAVY_SOFT})`,
+                    color: '#ffffff',
+                    boxShadow: '0 4px 12px -4px rgba(31,42,56,0.3)',
+                  }
+                : { color: TEXT_BODY, backgroundColor: 'transparent' }
             }
           >
-            <Icon className="size-5 flex-shrink-0" />
-            {label}
+            {({ isActive }) => (
+              <>
+                {isActive && (
+                  <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r" style={{ backgroundColor: GOLD }} />
+                )}
+                <Icon className="size-4 flex-shrink-0" style={{ color: isActive ? '#ffffff' : IUL_NAVY_SOFT }} />
+                {label}
+              </>
+            )}
           </NavLink>
         ))}
       </nav>
 
       {/* Footer */}
-      <div className="px-3 pb-4 border-t border-slate-700 pt-4 space-y-1">
-        <div className="flex items-center justify-between px-3 py-2 text-slate-400">
+      <div className="px-3 pb-4 pt-3 space-y-1" style={{ borderTop: `1px solid ${BORDER}` }}>
+        <div className="flex items-center justify-between px-2 py-1.5">
           <button
             type="button"
             onClick={() => setProfileOpen(true)}
-            className="flex items-center gap-3 hover:text-white transition-colors cursor-pointer"
+            className="flex items-center gap-2.5 transition-opacity hover:opacity-80 cursor-pointer"
             title="View admin profile"
           >
-            <Shield className="size-5" />
-            <span className="text-xs">Admin</span>
+            <div className="size-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: `linear-gradient(135deg, ${IUL_NAVY}, ${IUL_NAVY_SOFT})` }}>
+              <Shield className="size-4" style={{ color: '#fff' }} />
+            </div>
+            <span className="text-xs font-medium" style={{ color: IUL_NAVY_DARK }}>Admin</span>
           </button>
           <ThemeToggle />
         </div>
         <Button
           variant="ghost"
           onClick={handleLogout}
-          className="flex items-center gap-3 px-3 py-2.5 w-full justify-start rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
+          className="flex items-center gap-3 px-3 py-2.5 w-full justify-start rounded-lg text-[13px] font-medium hover:bg-black/5"
+          style={{ color: TEXT_BODY }}
         >
-          <LogOut className="size-5" />
+          <LogOut className="size-4" style={{ color: IUL_NAVY_SOFT }} />
           Logout
         </Button>
       </div>
@@ -208,7 +237,7 @@ export default function AdminLayout() {
   const [open, setOpen] = useState(false)
 
   return (
-    <div className="flex h-screen bg-background overflow-hidden">
+    <div className="flex h-screen overflow-hidden" style={{ backgroundColor: 'var(--iul-bg-page)' }}>
       {/* Desktop sidebar */}
       <div className="hidden md:flex flex-shrink-0">
         <Sidebar />

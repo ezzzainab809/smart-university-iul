@@ -9,32 +9,34 @@ import {
 import {
   Send, PanelLeftOpen, Mic, MicOff, Volume2, VolumeX, Languages,
   ChevronDown, Sparkles, Plus, MessageSquare, Trash2, Users,
-  BarChart3, AlertTriangle, Megaphone,
+  BarChart3, AlertTriangle, Megaphone, Copy, Check, Pencil,
+  Pause, Play, Square,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { ChatMessage } from '@/types'
+import { useTts, type TtsState } from '@/lib/use-tts'
 
 // ─── Palette (IUL editorial — warm cream + navy + subtle gold) ──────────────
 const C = {
-  bgPage: '#f5efe1',
+  bgPage: 'var(--iul-bg-page)',
   // Match the outer ProfessorLayout sidebar so the two side panels read as a
   // single continuous column instead of two clashing tones.
-  bgSidebar: '#ffffff',
-  bgCard: '#ffffff',
-  bgCardSoft: '#fbf7ec',
-  bgHover: 'rgba(47, 61, 77, 0.06)',
-  border: '#e0d4b8',
-  borderSoft: '#eee8d8',
-  navy: '#2f3d4d',
-  navyDark: '#1f2a38',
-  navySoft: '#4d6b80',
-  sand: '#dbd0be',
-  gold: '#b8946c',
-  text: '#1f2a38',
-  textBody: '#3f4a59',
-  textMuted: '#8a8270',
-  userBubble: '#1f2a38',
-  aiBubble: '#ffffff',
+  bgSidebar: 'var(--iul-bg-card)',
+  bgCard: 'var(--iul-bg-card)',
+  bgCardSoft: 'var(--iul-bg-card-soft)',
+  bgHover: 'var(--iul-bg-hover)',
+  border: 'var(--iul-border)',
+  borderSoft: 'var(--iul-border-soft)',
+  navy: 'var(--iul-navy)',
+  navyDark: 'var(--iul-navy-dark)',
+  navySoft: 'var(--iul-navy-soft)',
+  sand: 'var(--iul-sand)',
+  gold: 'var(--iul-gold)',
+  text: 'var(--iul-text)',
+  textBody: 'var(--iul-text-body)',
+  textMuted: 'var(--iul-text-muted)',
+  userBubble: 'var(--iul-user-bubble)',
+  aiBubble: 'var(--iul-ai-bubble)',
 } as const
 
 // ─── Language config ───────────────────────────────────────────────────────
@@ -75,6 +77,10 @@ function useSpeechRecognition(onResult: (text: string) => void, speechLang: stri
   const start = useCallback(() => {
     if (!SpeechRecognitionAPI || listening) return
     setError(null)
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setError('Voice input needs a secure connection — open the app at http://localhost (not a 192.168.x.x address) or serve it over HTTPS.')
+      return
+    }
     navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
       stream.getTracks().forEach((t) => t.stop())
       const recognition = new SpeechRecognitionAPI()
@@ -94,7 +100,11 @@ function useSpeechRecognition(onResult: (text: string) => void, speechLang: stri
       recognitionRef.current = recognition
       recognition.start()
       setListening(true)
-    }).catch(() => setError('Microphone access denied. Click the lock icon in the address bar to allow it.'))
+    }).catch((err: unknown) => {
+      const name = (err as DOMException)?.name
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') setError('No microphone found. Connect a mic and try again.')
+      else setError('Microphone blocked. Click the lock icon in the address bar, allow Microphone, then retry.')
+    })
   }, [listening, onResult, speechLang])
 
   const stop = useCallback(() => { recognitionRef.current?.stop(); setListening(false) }, [])
@@ -105,14 +115,7 @@ function useSpeechRecognition(onResult: (text: string) => void, speechLang: stri
 
 // ─── TTS ────────────────────────────────────────────────────────────────────
 const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window
-function speakText(text: string, speechLang: string) {
-  if (!ttsSupported) return
-  const clean = text.replace(/\*\*(.*?)\*\*/g, '$1').replace(/\n+/g, ' ').trim()
-  window.speechSynthesis.cancel()
-  const utter = new SpeechSynthesisUtterance(clean)
-  utter.lang = speechLang
-  window.speechSynthesis.speak(utter)
-}
+// Spoken replies are synthesized server-side (Google Cloud TTS) via useTts.
 
 // ─── localStorage session store ─────────────────────────────────────────────
 interface ProfSession { id: string; title: string; messages: ChatMessage[] }
@@ -165,6 +168,7 @@ export default function ProfessorAssistantPage() {
   const [input, setInput] = useState('')
   const [isTyping, setIsTyping] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const tts = useTts()
 
   const [voiceMode, setVoiceMode] = useState<boolean>(() => {
     try { return localStorage.getItem(VOICE_MODE_KEY) === '1' } catch { return false }
@@ -247,7 +251,7 @@ export default function ProfessorAssistantPage() {
       const messageWithHint = language === 'en' ? text : `${langCfg.instruction}\n\n${text}`
       const res = await sendProfessorChat(messageWithHint, history)
       replyMsg = { id: Date.now() + 1, role: 'assistant', content: res.response, created_at: new Date().toISOString() }
-      if (voiceMode) speakText(res.response, langCfg.speechLang)
+      if (voiceMode) tts.speak(replyMsg.id, res.response, langCfg.speechLang)
     } catch (err) {
       const anyErr = err as { response?: { data?: { detail?: unknown }, status?: number }, message?: string }
       let detail = anyErr.message ?? 'unknown error'
@@ -269,6 +273,24 @@ export default function ProfessorAssistantPage() {
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void handleSend() }
+  }
+
+  // Edit-and-resend: drop the edited message and everything after it, then
+  // load the text back into the input. The next handleSend reuses the
+  // (now-truncated) history, replacing the prior assistant reply with a new one.
+  const handleEditMessage = (msg: ChatMessage) => {
+    if (msg.role !== 'user' || isTyping) return
+    if (ttsSupported) window.speechSynthesis.cancel()
+    const idx = messages.findIndex((m) => m.id === msg.id)
+    if (idx < 0) return
+    const truncated = messages.slice(0, idx)
+    const ensured = truncated.length === 0 ? [WELCOME] : truncated
+    setMessages(ensured)
+    setInput(msg.content)
+    if (activeId) {
+      const title = sessions.find((s) => s.id === activeId)?.title ?? truncate(msg.content)
+      persist(activeId, title, ensured)
+    }
   }
 
   const handleNewChat = () => {
@@ -412,7 +434,14 @@ export default function ProfessorAssistantPage() {
               ) : (
                 <div className="space-y-5">
                   {messages.filter((m) => m.id !== 'welcome').map((m) => (
-                    <Bubble key={m.id} message={m} speechLang={langCfg.speechLang} voiceMode={voiceMode} />
+                    <Bubble
+                      key={m.id}
+                      message={m}
+                      speechLang={langCfg.speechLang}
+                      voiceMode={voiceMode}
+                      onEdit={handleEditMessage}
+                      tts={tts}
+                    />
                   ))}
                   {isTyping && <TypingBubble />}
                 </div>
@@ -568,8 +597,26 @@ function SuggestionCard({
 
 // ─── Bubbles ────────────────────────────────────────────────────────────────
 
-function Bubble({ message, speechLang, voiceMode }: { message: ChatMessage; speechLang: string; voiceMode: boolean }) {
+function Bubble({
+  message, speechLang, voiceMode, onEdit, tts,
+}: {
+  message: ChatMessage
+  speechLang: string
+  voiceMode: boolean
+  onEdit?: (message: ChatMessage) => void
+  tts: TtsState
+}) {
   const isUser = message.role === 'user'
+  const isWelcome = message.id === 'welcome'
+  const [copied, setCopied] = useState(false)
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(message.content)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {/* clipboard unavailable */}
+  }
+  const isSpeakingThis = tts.speakingId === message.id
 
   return (
     <div className={cn('flex gap-3 items-start', isUser ? 'justify-end' : 'justify-start')}>
@@ -578,7 +625,7 @@ function Bubble({ message, speechLang, voiceMode }: { message: ChatMessage; spee
           <Sparkles className="size-3.5" style={{ color: C.sand }} />
         </div>
       )}
-      <div className="flex flex-col" style={{ maxWidth: 'min(80%, 36rem)' }}>
+      <div className={cn('flex flex-col group', isUser && 'items-end')} style={{ maxWidth: 'min(80%, 36rem)' }}>
         <div
           className={cn('px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words')}
           style={isUser
@@ -587,14 +634,59 @@ function Bubble({ message, speechLang, voiceMode }: { message: ChatMessage; spee
         >
           <FormattedText text={message.content} />
         </div>
-        {!isUser && message.content.length > 30 && !voiceMode && ttsSupported && (
-          <button
-            onClick={() => speakText(message.content, speechLang)}
-            className="self-start mt-1.5 ml-1 inline-flex items-center gap-1 text-[11px] hover:underline"
+        {!isWelcome && (
+          <div
+            className={cn(
+              'mt-1.5 mx-1 inline-flex items-center gap-2 text-[11px] transition-opacity duration-150',
+              'opacity-0 group-hover:opacity-100 focus-within:opacity-100',
+            )}
             style={{ color: C.textMuted }}
           >
-            <Volume2 className="size-3" /> Listen
-          </button>
+            <button
+              onClick={handleCopy}
+              className="inline-flex items-center gap-1 hover:underline"
+              title="Copy message"
+            >
+              {copied
+                ? <><Check className="size-3" /> Copied</>
+                : <><Copy className="size-3" /> Copy</>}
+            </button>
+            {isUser && onEdit && (
+              <button
+                onClick={() => onEdit(message)}
+                className="inline-flex items-center gap-1 hover:underline"
+                title="Edit & resend — replaces the assistant's reply"
+              >
+                <Pencil className="size-3" /> Edit
+              </button>
+            )}
+            {!isUser && message.content.length > 30 && !voiceMode && tts.supported && (
+              isSpeakingThis ? (
+                <>
+                  {tts.paused ? (
+                    <button onClick={tts.resume} className="inline-flex items-center gap-1 hover:underline" title="Resume">
+                      <Play className="size-3" /> Resume
+                    </button>
+                  ) : (
+                    <button onClick={tts.pause} className="inline-flex items-center gap-1 hover:underline" title="Pause">
+                      <Pause className="size-3" /> Pause
+                    </button>
+                  )}
+                  <button onClick={tts.stop} className="inline-flex items-center gap-1 hover:underline" title="Stop">
+                    <Square className="size-3" /> Stop
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={() => tts.speak(message.id, message.content, speechLang)}
+                  className="inline-flex items-center gap-1 hover:underline"
+                  title="Read aloud"
+                >
+                  <Volume2 className="size-3" /> Listen
+                </button>
+              )
+            )}
+          </div>
         )}
       </div>
       {isUser && (

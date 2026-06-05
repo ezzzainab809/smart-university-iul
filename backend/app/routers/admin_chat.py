@@ -8,11 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import require_admin
+from app.models.user import User
 from app.services import voice_service
 from app.services.admin_agent_service import process_admin_message
 
-router = APIRouter(prefix="/api/admin/chat", tags=["Admin Chat"],
-                   dependencies=[Depends(require_admin)])
+router = APIRouter(prefix="/api/admin/chat", tags=["Admin Chat"])
 
 
 class AdminChatMessage(BaseModel):
@@ -33,10 +33,12 @@ class AdminChatResponse(BaseModel):
 
 @router.post("", response_model=AdminChatResponse)
 async def admin_chat(
-    data: AdminChatRequest, db: AsyncSession = Depends(get_db),
+    data: AdminChatRequest,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
 ):
     result = await process_admin_message(
-        db, data.message, [m.model_dump() for m in data.history]
+        db, data.message, [m.model_dump() for m in data.history], user_id=admin.id
     )
     return AdminChatResponse(**result)
 
@@ -46,6 +48,7 @@ async def admin_chat_voice(
     audio: UploadFile = File(...),
     history: str = Form("[]"),
     db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
 ):
     """Speech-in, speech-out admin chat.
 
@@ -64,7 +67,7 @@ async def admin_chat_voice(
     except json.JSONDecodeError:
         history_list = []
 
-    result = await process_admin_message(db, transcript, history_list)
+    result = await process_admin_message(db, transcript, history_list, user_id=admin.id)
     answer_text = result["response"]
     audio_response = await voice_service.text_to_speech(answer_text)
 
