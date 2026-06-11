@@ -174,7 +174,7 @@ async def get_faculty_department_heads(
         .options(selectinload(DepartmentHead.department))
         .where(DepartmentHead.department_id.in_(department_ids))
     )
-    dept_heads = list(result.scalars().all())
+    dept_heads = list(result.unique().scalars().all())
 
     return [
         {

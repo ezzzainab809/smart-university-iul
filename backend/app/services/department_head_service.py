@@ -131,7 +131,7 @@ async def get_department_courses(
         .options(selectinload(Course.instructor))
         .where(Course.department_id == department_id)
     )
-    courses = list(result.scalars().all())
+    courses = list(result.unique().scalars().all())
 
     return [
         {
@@ -160,7 +160,7 @@ async def get_department_students(
         .options(selectinload(Student.department))
         .where(Student.department_id == department_id)
     )
-    students = list(result.scalars().all())
+    students = list(result.unique().scalars().all())
 
     students_data = []
     for student in students:

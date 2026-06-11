@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/stores/auth-store'
 import { login as apiLogin, selectRole as apiSelectRole } from '@/api/auth'
 import { needsRoleSelection } from '@/types'
+import { defaultPathForRoles, ROLE_PRIORITY, type Role } from '@/routes.config'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -17,23 +18,28 @@ import {
   Landmark,
   Eye,
   EyeOff,
+  Mail,
+  Lock,
+  Sparkles,
+  ShieldCheck as ShieldIcon,
 } from 'lucide-react'
 import { USE_MOCK } from '@/lib/config'
-import type { UserRole } from '@/types'
 import logo from '@/assets/iul/iul.png'
-import heroImg from '@/assets/iul/home2.jpg'
+import heroImg from '@/assets/iul/campus-hero.jpg'
 
 type LoginRole = 'student' | 'admin' | 'professor' | 'department_head' | 'dean'
 
 const IUL_NAVY = '#2f3d4d'
 const IUL_NAVY_DARK = '#1f2a38'
-const IUL_ACCENT = '#6d8fa3'
 const IUL_ACCENT_DARK = '#4d6b80'
 const IUL_SAND = '#dbd0be'
+const IUL_GOLD = '#b8946c'
+const IUL_GOLD_DARK = '#9a7a55'
 const BG_CREAM = '#f0ead9'
 const TEXT_BODY = '#4a5568'
 const TEXT_MUTED = '#6b7280'
 const BORDER = '#e5e7eb'
+const BORDER_WARM = '#e5dcc6'
 
 const ROLE_CONFIG: Record<
   LoginRole,
@@ -43,6 +49,7 @@ const ROLE_CONFIG: Record<
     icon: typeof GraduationCap
     mock: { email: string; password: string }
     redirect: string
+    highlights: string[]
   }
 > = {
   student: {
@@ -50,40 +57,41 @@ const ROLE_CONFIG: Record<
     subtitle: 'Sign in to access your courses, schedule and AI assistant.',
     icon: GraduationCap,
     mock: { email: 'ahmad.raad@students.university.edu', password: 'student123' },
-    redirect: '/student/chat',
+    redirect: '/chat',
+    highlights: ['Course registration & grades', 'Personal class schedule', 'AI academic assistant'],
   },
   admin: {
     title: 'Admin Portal',
     subtitle: 'Manage courses, schedules and analytics.',
     icon: ShieldCheck,
     mock: { email: 'admin@university.edu', password: 'admin123' },
-    redirect: '/admin/dashboard',
+    redirect: '/dashboard',
+    highlights: ['University-wide analytics', 'Course & schedule management', 'Role & access control'],
   },
   professor: {
     title: 'Professor Portal',
     subtitle: 'Manage your courses, students and grade entry.',
     icon: BookOpen,
     mock: { email: 'ahmad.khalil@iul.edu.lb', password: 'prof123' },
-    redirect: '/professor/dashboard',
+    redirect: '/assistant',
+    highlights: ['Course & student rosters', 'Attendance, exams & grading', 'AI teaching assistant'],
   },
   department_head: {
     title: 'Department Head Portal',
     subtitle: 'Oversee department faculty, courses and students.',
     icon: Building2,
     mock: { email: 'rabih.wazneh@iul.edu.lb', password: 'dh123' },
-    redirect: '/hod/dashboard',
+    redirect: '/assistant',
+    highlights: ['Department faculty oversight', 'Audience-scoped announcements', 'AI department assistant'],
   },
   dean: {
     title: 'Dean Portal',
     subtitle: 'Oversee faculty departments and leadership.',
     icon: Landmark,
     mock: { email: 'dean@iul.edu.lb', password: 'dean123' },
-    redirect: '/dean/dashboard',
+    redirect: '/dashboard',
+    highlights: ['Faculty-wide department view', 'Strategic announcements', 'AI executive assistant'],
   },
-}
-
-function redirectFor(role: UserRole): string {
-  return ROLE_CONFIG[role as LoginRole]?.redirect ?? '/'
 }
 
 interface LoginPageProps {
@@ -102,13 +110,6 @@ export default function LoginPage({ role, isAdmin }: LoginPageProps) {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  // When the user holds more than one role, /login returns a list of choices
-  // instead of a token; we render a picker before issuing the final token.
-  const [pendingPick, setPendingPick] = useState<{
-    userId: number
-    password: string
-    availableRoles: LoginRole[]
-  } | null>(null)
   const login = useAuthStore((s) => s.login)
   const navigate = useNavigate()
 
@@ -128,42 +129,30 @@ export default function LoginPage({ role, isAdmin }: LoginPageProps) {
         const matchesStudent = isStudentEmail && password === 'student123'
         if (matchesConfig || matchesStudent) {
           login('mock-jwt-token', variant, [variant])
-          navigate(config.redirect)
+          navigate(defaultPathForRoles([variant]))
           return
         }
         throw new Error('Invalid mock credentials')
       }
 
       const data = await apiLogin(email, password)
+
+      // Single sign-in: any valid account logs in. A multi-role user gets a
+      // token for their highest-priority role but we store ALL their roles, so
+      // the portal shows the UNION of every feature (e.g. HoD + Professor).
       if (needsRoleSelection(data)) {
-        setPendingPick({
-          userId: data.user_id,
-          password,
-          availableRoles: data.available_roles as LoginRole[],
-        })
+        const avail = data.available_roles as LoginRole[]
+        const primary = (ROLE_PRIORITY.find((r) => (avail as string[]).includes(r)) ?? avail[0]) as LoginRole
+        const picked = await apiSelectRole(data.user_id, password, primary)
+        login(picked.access_token, picked.role, avail)
+        navigate(defaultPathForRoles(avail as Role[]))
         return
       }
+
       login(data.access_token, data.role, data.roles)
-      navigate(redirectFor(data.role))
+      navigate(defaultPathForRoles(data.roles as Role[]))
     } catch {
       setError('Invalid email or password. Please try again.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handlePickRole = async (picked: LoginRole) => {
-    if (!pendingPick) return
-    setError('')
-    setLoading(true)
-    try {
-      const data = await apiSelectRole(pendingPick.userId, pendingPick.password, picked)
-      login(data.access_token, data.role, data.roles)
-      setPendingPick(null)
-      navigate(redirectFor(data.role))
-    } catch {
-      setError('Could not activate that role. Please sign in again.')
-      setPendingPick(null)
     } finally {
       setLoading(false)
     }
@@ -176,21 +165,41 @@ export default function LoginPage({ role, isAdmin }: LoginPageProps) {
         <img
           src={heroImg}
           alt=""
-          className="absolute inset-0 w-full h-full object-cover opacity-40"
+          className="absolute inset-0 w-full h-full object-cover opacity-90"
         />
+        {/* Navy wash — strong on the left (keeps the headline readable), light on the right so the architecture shows */}
         <div
           className="absolute inset-0"
           style={{
-            background: `linear-gradient(135deg, ${IUL_NAVY_DARK}e6 0%, ${IUL_NAVY}cc 60%, ${IUL_NAVY_DARK}e6 100%)`,
+            background: `linear-gradient(110deg, ${IUL_NAVY_DARK}f2 0%, ${IUL_NAVY_DARK}d4 32%, ${IUL_NAVY}99 60%, ${IUL_NAVY}40 100%)`,
           }}
+        />
+        {/* Subtle bottom-to-top navy lift for the footer row */}
+        <div
+          className="absolute inset-x-0 bottom-0 h-1/3"
+          style={{ background: `linear-gradient(to top, ${IUL_NAVY_DARK}cc, transparent)` }}
+        />
+        {/* Decorative gold rings */}
+        <div
+          className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full"
+          style={{ border: `1px solid ${IUL_GOLD}33` }}
+        />
+        <div
+          className="pointer-events-none absolute -bottom-32 -left-16 size-80 rounded-full"
+          style={{ border: `1px solid ${IUL_SAND}1f` }}
+        />
+        {/* Gold top hairline */}
+        <span
+          className="absolute top-0 left-0 right-0 h-0.5 z-10"
+          style={{ background: `linear-gradient(90deg, transparent, ${IUL_GOLD}, transparent)` }}
         />
 
         <div className="relative z-10 flex flex-col h-full p-12 text-white">
           {/* Header with logo */}
           <Link to="/" className="flex items-center gap-3 w-fit group">
             <div
-              className="size-11 rounded-md flex items-center justify-center"
-              style={{ backgroundColor: '#ffffff', boxShadow: `0 0 0 1px ${IUL_SAND}66` }}
+              className="size-11 rounded-md flex items-center justify-center transition-shadow group-hover:shadow-lg"
+              style={{ backgroundColor: '#ffffff', boxShadow: `0 0 0 1px ${IUL_GOLD}66` }}
             >
               <img src={logo} alt="IUL" className="h-8 object-contain" />
             </div>
@@ -204,20 +213,60 @@ export default function LoginPage({ role, isAdmin }: LoginPageProps) {
 
           {/* Main brand block */}
           <div className="flex-1 flex flex-col justify-center">
-            <div className="flex items-center gap-3 mb-5">
-              <div className="h-px w-10" style={{ backgroundColor: IUL_SAND }} />
-              <p className="text-[11px] tracking-[0.4em] uppercase font-semibold" style={{ color: IUL_SAND }}>
-                {config.title}
-              </p>
+            {/* Portal badge — crest tile + pill */}
+            <div className="flex items-center gap-3 mb-7">
+              <div
+                className="relative inline-flex size-12 rounded-2xl items-center justify-center"
+                style={{ background: `linear-gradient(135deg, ${IUL_NAVY}, ${IUL_ACCENT_DARK})`, boxShadow: '0 12px 30px -8px rgba(0,0,0,0.5)' }}
+              >
+                <Icon className="size-5" style={{ color: IUL_SAND }} />
+                <span
+                  className="absolute -bottom-1 -right-1 size-5 rounded-full flex items-center justify-center"
+                  style={{ background: `linear-gradient(135deg, ${IUL_GOLD}, ${IUL_GOLD_DARK})`, border: `2px solid ${IUL_NAVY_DARK}` }}
+                >
+                  <Sparkles className="size-2.5" style={{ color: '#fff' }} />
+                </span>
+              </div>
+              <span
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[10px] tracking-[0.28em] uppercase font-semibold"
+                style={{ color: IUL_SAND, backgroundColor: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)' }}
+              >
+                <span className="size-1.5 rounded-full" style={{ backgroundColor: IUL_GOLD }} />
+                University Portal
+              </span>
             </div>
+
             <h1 className="font-serif font-light leading-[1.1] mb-5" style={{ fontSize: 'clamp(2.25rem, 4vw, 3.75rem)' }}>
               Welcome back
               <br />
-              <span className="italic" style={{ color: IUL_SAND }}>to IUL</span>
+              <span className="italic" style={{ color: IUL_GOLD }}>to IUL</span>
             </h1>
-            <p className="text-white/80 max-w-md leading-relaxed text-[15px]">
+
+            {/* Gold diamond rule */}
+            <div className="flex items-center gap-3 mb-5">
+              <span className="h-px w-10" style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />
+              <span className="h-1.5 w-1.5 rotate-45" style={{ backgroundColor: IUL_GOLD }} />
+              <span className="h-px w-10" style={{ backgroundColor: 'rgba(255,255,255,0.12)' }} />
+            </div>
+
+            <p className="text-white/80 max-w-md leading-relaxed text-[15px] mb-8">
               {config.subtitle}
             </p>
+
+            {/* Highlights */}
+            <ul className="space-y-3 max-w-md">
+              {config.highlights.map((h) => (
+                <li key={h} className="flex items-center gap-3 text-[14px] text-white/85">
+                  <span
+                    className="size-5 rounded-full flex items-center justify-center flex-shrink-0"
+                    style={{ backgroundColor: 'rgba(184,148,108,0.18)', border: `1px solid ${IUL_GOLD}66` }}
+                  >
+                    <span className="size-1.5 rounded-full" style={{ backgroundColor: IUL_GOLD }} />
+                  </span>
+                  {h}
+                </li>
+              ))}
+            </ul>
           </div>
 
           {/* Footer */}
@@ -227,10 +276,10 @@ export default function LoginPage({ role, isAdmin }: LoginPageProps) {
             </p>
             <Link
               to="/"
-              className="text-xs tracking-wider uppercase font-semibold transition flex items-center gap-2"
+              className="group text-xs tracking-wider uppercase font-semibold transition flex items-center gap-2"
               style={{ color: IUL_SAND }}
             >
-              <ArrowLeft className="size-3.5" /> Back to Home
+              <ArrowLeft className="size-3.5 group-hover:-translate-x-0.5 transition-transform" /> Back to Home
             </Link>
           </div>
         </div>
@@ -252,7 +301,7 @@ export default function LoginPage({ role, isAdmin }: LoginPageProps) {
           <Link to="/" className="lg:hidden flex items-center gap-3 mb-8">
             <div
               className="size-11 rounded-md flex items-center justify-center"
-              style={{ backgroundColor: '#ffffff', boxShadow: `0 0 0 1px ${IUL_ACCENT}66` }}
+              style={{ backgroundColor: '#ffffff', boxShadow: `0 0 0 1px ${IUL_GOLD}66` }}
             >
               <img src={logo} alt="IUL" className="h-8 object-contain" />
             </div>
@@ -268,86 +317,43 @@ export default function LoginPage({ role, isAdmin }: LoginPageProps) {
 
           {/* Role badge */}
           <div
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-6"
-            style={{ backgroundColor: '#ffffff', border: `1px solid ${IUL_ACCENT}66` }}
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full mb-6"
+            style={{ backgroundColor: '#ffffff', border: `1px solid ${BORDER_WARM}`, boxShadow: '0 1px 2px rgba(47,61,77,0.04)' }}
           >
-            <Icon className="size-3.5" style={{ color: IUL_ACCENT_DARK }} />
-            <span className="text-[11px] tracking-[0.2em] uppercase font-semibold" style={{ color: IUL_ACCENT_DARK }}>
-              {config.title}
+            <span className="size-1.5 rounded-full" style={{ backgroundColor: IUL_GOLD }} />
+            <Icon className="size-3.5" style={{ color: IUL_GOLD_DARK }} />
+            <span className="text-[11px] tracking-[0.22em] uppercase font-semibold" style={{ color: IUL_GOLD_DARK }}>
+              University Portal
             </span>
           </div>
 
           {/* Headline */}
-          <h2 className="font-serif mb-2" style={{ fontSize: 'clamp(1.75rem, 3vw, 2.25rem)', color: IUL_NAVY }}>
-            Sign in to continue
+          <h2
+            className="font-serif font-light mb-2 leading-[1.1]"
+            style={{ fontSize: 'clamp(1.75rem, 3vw, 2.4rem)', color: IUL_NAVY, letterSpacing: '-0.01em' }}
+          >
+            Sign in to <span className="italic" style={{ color: IUL_GOLD }}>continue</span>
           </h2>
           <p className="mb-8 text-[15px]" style={{ color: TEXT_BODY }}>
-            Use your IUL credentials to access the {config.title.toLowerCase()}.
+            Use your IUL credentials — your dashboard adapts to your role.
           </p>
 
-          {/* Role picker (shown when the user holds more than one role) */}
-          {pendingPick && (
-            <div
-              className="space-y-4 p-7 rounded-sm mb-6"
-              style={{
-                backgroundColor: '#ffffff',
-                border: `1px solid ${BORDER}`,
-                boxShadow: '0 4px 24px -8px rgba(47,61,77,0.08)',
-              }}
-            >
-              <p className="text-[13px]" style={{ color: TEXT_BODY }}>
-                You have more than one role. Choose which portal to enter:
-              </p>
-              {error && (
-                <Alert variant="destructive">
-                  <AlertCircle className="size-4" />
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
-              <div className="flex flex-col gap-2">
-                {pendingPick.availableRoles.map((r) => {
-                  const cfg = ROLE_CONFIG[r]
-                  const RoleIcon = cfg?.icon ?? GraduationCap
-                  return (
-                    <Button
-                      key={r}
-                      type="button"
-                      disabled={loading}
-                      onClick={() => handlePickRole(r)}
-                      variant="outline"
-                      className="h-11 justify-start gap-3 text-[13px] font-semibold tracking-[0.05em] uppercase"
-                    >
-                      <RoleIcon className="size-4" />
-                      Continue as {cfg?.title ?? r}
-                    </Button>
-                  )
-                })}
-              </div>
-              <button
-                type="button"
-                className="text-[11px] font-semibold tracking-[0.15em] uppercase"
-                style={{ color: TEXT_MUTED }}
-                onClick={() => {
-                  setPendingPick(null)
-                  setError('')
-                }}
-              >
-                ← Use a different account
-              </button>
-            </div>
-          )}
-
           {/* Form card */}
-          {!pendingPick && (
           <form
             onSubmit={handleSubmit}
-            className="space-y-5 p-7 rounded-sm"
+            className="relative space-y-5 p-7 sm:p-8 rounded-2xl overflow-hidden"
             style={{
               backgroundColor: '#ffffff',
-              border: `1px solid ${BORDER}`,
-              boxShadow: '0 4px 24px -8px rgba(47,61,77,0.08)',
+              border: `1px solid ${BORDER_WARM}`,
+              boxShadow: '0 24px 60px -28px rgba(47,61,77,0.35), 0 2px 8px -4px rgba(47,61,77,0.06)',
             }}
           >
+            {/* Gold top accent */}
+            <span
+              className="absolute top-0 left-0 right-0 h-1"
+              style={{ background: `linear-gradient(90deg, ${IUL_GOLD}, ${IUL_SAND})` }}
+            />
+
             {error && (
               <Alert variant="destructive">
                 <AlertCircle className="size-4" />
@@ -357,28 +363,36 @@ export default function LoginPage({ role, isAdmin }: LoginPageProps) {
 
             <div className="space-y-2">
               <label
-                htmlFor="email"
+                htmlFor={`email-${variant}`}
                 className="text-[11px] tracking-[0.2em] uppercase font-semibold"
                 style={{ color: IUL_NAVY }}
               >
                 Email Address
               </label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@iul.edu.lb"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoFocus
-                className="h-11"
-              />
+              <div className="relative">
+                <Mail className="size-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: TEXT_MUTED }} />
+                <Input
+                  id={`email-${variant}`}
+                  name={`email-${variant}`}
+                  type="email"
+                  placeholder="you@iul.edu.lb"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  autoFocus
+                  autoComplete="off"
+                  className="h-11 pl-10"
+                  style={{ borderColor: BORDER }}
+                  onFocus={(e) => { e.currentTarget.style.borderColor = IUL_GOLD; e.currentTarget.style.boxShadow = `0 0 0 3px ${IUL_GOLD}22` }}
+                  onBlur={(e) => { e.currentTarget.style.borderColor = BORDER; e.currentTarget.style.boxShadow = 'none' }}
+                />
+              </div>
             </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label
-                  htmlFor="password"
+                  htmlFor={`password-${variant}`}
                   className="text-[11px] tracking-[0.2em] uppercase font-semibold"
                   style={{ color: IUL_NAVY }}
                 >
@@ -386,27 +400,33 @@ export default function LoginPage({ role, isAdmin }: LoginPageProps) {
                 </label>
                 <a
                   href="#"
-                  className="text-[11px] font-semibold"
-                  style={{ color: IUL_ACCENT_DARK }}
+                  className="text-[11px] font-semibold hover:underline"
+                  style={{ color: IUL_GOLD_DARK }}
                 >
                   Forgot?
                 </a>
               </div>
               <div className="relative">
+                <Lock className="size-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: TEXT_MUTED }} />
                 <Input
-                  id="password"
+                  id={`password-${variant}`}
+                  name={`password-${variant}`}
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  className="h-11 pr-10"
+                  autoComplete="new-password"
+                  className="h-11 pl-10 pr-10"
+                  style={{ borderColor: BORDER }}
+                  onFocus={(e) => { e.currentTarget.style.borderColor = IUL_GOLD; e.currentTarget.style.boxShadow = `0 0 0 3px ${IUL_GOLD}22` }}
+                  onBlur={(e) => { e.currentTarget.style.borderColor = BORDER; e.currentTarget.style.boxShadow = 'none' }}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute inset-y-0 right-0 px-3 flex items-center"
+                  className="absolute inset-y-0 right-0 px-3 flex items-center transition-colors hover:text-[#4d6b80]"
                   style={{ color: TEXT_MUTED }}
                 >
                   {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -417,28 +437,37 @@ export default function LoginPage({ role, isAdmin }: LoginPageProps) {
             <Button
               type="submit"
               disabled={loading}
-              className="w-full h-11 font-semibold tracking-[0.15em] uppercase text-[12px] rounded-sm"
+              className="group w-full h-12 font-semibold tracking-[0.15em] uppercase text-[12px] rounded-xl transition-all hover:-translate-y-0.5 disabled:hover:translate-y-0"
               style={{
-                backgroundColor: IUL_NAVY,
+                background: `linear-gradient(135deg, ${IUL_NAVY}, ${IUL_ACCENT_DARK})`,
                 color: '#ffffff',
-                boxShadow: `0 8px 24px -8px ${IUL_NAVY}88`,
+                boxShadow: `0 12px 28px -10px ${IUL_NAVY}`,
               }}
             >
               {loading ? (
-                'Signing in...'
+                <span className="flex items-center justify-center gap-2">
+                  <span className="size-3.5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                  Signing in…
+                </span>
               ) : (
                 <span className="flex items-center justify-center gap-2">
-                  Sign In <ArrowRight className="size-3.5" />
+                  Sign In <ArrowRight className="size-3.5 group-hover:translate-x-0.5 transition-transform" />
                 </span>
               )}
             </Button>
 
+            {/* Security note */}
+            <div className="flex items-center justify-center gap-1.5 text-[11px]" style={{ color: TEXT_MUTED }}>
+              <ShieldIcon className="size-3.5" style={{ color: IUL_GOLD_DARK }} />
+              Secured with university single sign-on
+            </div>
+
             {USE_MOCK && (
               <div
-                className="mt-2 p-3 rounded-sm"
-                style={{ backgroundColor: BG_CREAM, border: `1px dashed ${IUL_SAND}` }}
+                className="mt-1 p-3.5 rounded-xl"
+                style={{ backgroundColor: BG_CREAM, border: `1px dashed ${IUL_GOLD}88` }}
               >
-                <p className="text-[10px] tracking-[0.25em] uppercase font-semibold mb-1" style={{ color: IUL_ACCENT_DARK }}>
+                <p className="text-[10px] tracking-[0.25em] uppercase font-semibold mb-1.5" style={{ color: IUL_GOLD_DARK }}>
                   Demo Credentials
                 </p>
                 <p className="text-xs font-mono" style={{ color: TEXT_BODY }}>
@@ -450,40 +479,8 @@ export default function LoginPage({ role, isAdmin }: LoginPageProps) {
               </div>
             )}
           </form>
-          )}
-
-          {/* Other portals */}
-          <p className="text-center text-xs mt-6" style={{ color: TEXT_MUTED }}>
-            Looking for a different portal?{' '}
-            <OtherPortalLinks currentRole={variant} />
-          </p>
         </div>
       </div>
     </div>
-  )
-}
-
-function OtherPortalLinks({ currentRole }: { currentRole: LoginRole }) {
-  const links: { role: LoginRole; label: string; path: string }[] = [
-    { role: 'student', label: 'Student', path: '/login' },
-    { role: 'professor', label: 'Professor', path: '/professor/login' },
-    { role: 'admin', label: 'Admin', path: '/admin/login' },
-  ]
-  const others = links.filter((l) => l.role !== currentRole)
-  return (
-    <>
-      {others.map((l, i) => (
-        <span key={l.role}>
-          <Link
-            to={l.path}
-            className="font-semibold hover:underline"
-            style={{ color: IUL_ACCENT_DARK }}
-          >
-            {l.label}
-          </Link>
-          {i < others.length - 1 && <span className="mx-1">·</span>}
-        </span>
-      ))}
-    </>
   )
 }

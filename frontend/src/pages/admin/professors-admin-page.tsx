@@ -3,12 +3,10 @@ import {
   useAdminProfessors, useDepartments, useCreateProfessor, useUpdateProfessor, useDeleteProfessor,
   usePromoteToDean,
 } from '@/hooks/queries/use-admin-queries'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Badge } from '@/components/ui/badge'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog'
@@ -16,14 +14,26 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table'
-import { Plus, Pencil, Trash2, Search, CheckCircle2, Crown } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, CheckCircle2, Crown, Users, GraduationCap, Landmark, Building2, Hash } from 'lucide-react'
 import type {
   AdminProfessor, ProfessorCreatePayload, ProfessorUpdatePayload, ProfessorTitle,
   PromoteToDeanPayload,
 } from '@/types'
+
+// ─── Theme tokens ─────────────────────────────────────────────────────────────
+const NAVY = 'var(--iul-navy)'
+const NAVY_DARK = 'var(--iul-navy-dark)'
+const NAVY_SOFT = 'var(--iul-navy-soft)'
+const GOLD = 'var(--iul-gold)'
+const BORDER = 'var(--iul-border)'
+const CARD = 'var(--iul-bg-card)'
+const CARD_SOFT = 'var(--iul-bg-card-soft)'
+const TEXT_MUTED = 'var(--iul-text-muted)'
+const GREEN = '#3f7355'
+const STEEL = '#4d6b80'
+const RED = '#c0392b'
+const tint = (accent: string, pct = 14) => `color-mix(in srgb, ${accent} ${pct}%, ${CARD})`
+const initialsOf = (a: string, b: string) => `${a?.[0] ?? ''}${b?.[0] ?? ''}`.toUpperCase()
 
 const TITLES: ProfessorTitle[] = [
   'Professor', 'Associate Professor', 'Assistant Professor', 'Lecturer', 'Adjunct Professor',
@@ -286,20 +296,57 @@ export default function ProfessorsAdminPage() {
           <span className="text-sm font-medium">{successMessage}</span>
         </div>
       )}
-      <div className="max-w-6xl mx-auto px-6 py-6">
-        <div className="flex items-center justify-between mb-6">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        {/* Header */}
+        <div className="flex items-end justify-between gap-3 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Professors</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">Manage faculty records</p>
+            <span
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] tracking-[0.22em] uppercase font-semibold mb-3"
+              style={{ color: GOLD, backgroundColor: CARD, border: `1px solid ${BORDER}` }}
+            >
+              <span className="size-1.5 rounded-full" style={{ backgroundColor: GOLD }} />
+              Faculty
+            </span>
+            <h1 className="font-serif" style={{ fontSize: 'clamp(1.75rem, 3vw, 2.25rem)', color: NAVY_DARK, lineHeight: 1.1 }}>
+              <span className="italic" style={{ color: GOLD }}>Professors</span>
+            </h1>
+            <p className="text-sm mt-1" style={{ color: TEXT_MUTED }}>Manage faculty records</p>
           </div>
-          <Button onClick={openCreate} className="gap-2">
+          <button
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-lg text-[13px] font-semibold text-white transition-all hover:shadow-md hover:-translate-y-0.5 flex-shrink-0"
+            style={{ background: `linear-gradient(135deg, ${NAVY}, ${NAVY_SOFT})` }}
+          >
             <Plus className="size-4" /> Add Professor
-          </Button>
+          </button>
         </div>
 
-        <div className="flex gap-3 mb-4">
+        {/* Stat strip */}
+        <div className="grid grid-cols-3 gap-3 mb-6">
+          {[
+            { icon: Users, label: 'Total', value: professors.length, accent: STEEL },
+            { icon: GraduationCap, label: 'Teaching', value: professors.filter((p) => p.is_teaching).length, accent: GREEN },
+            { icon: Landmark, label: 'Deans', value: professors.filter((p) => p.roles?.includes('dean')).length, accent: GOLD },
+          ].map(({ icon: Icon, label, value, accent }) => (
+            <div key={label} className="relative rounded-2xl p-4 overflow-hidden" style={{ backgroundColor: CARD, border: `1px solid ${BORDER}`, boxShadow: '0 1px 3px rgba(31,42,56,0.04)' }}>
+              <span className="absolute top-0 left-0 right-0 h-0.5" style={{ background: `linear-gradient(90deg, ${accent}, transparent)` }} />
+              <div className="flex items-center gap-3">
+                <div className="size-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: tint(accent, 16), color: accent }}>
+                  <Icon className="size-5" />
+                </div>
+                <div>
+                  <p className="text-2xl font-serif leading-none" style={{ color: NAVY_DARK }}>{value}</p>
+                  <p className="text-[10px] tracking-[0.16em] uppercase font-semibold mt-1" style={{ color: TEXT_MUTED }}>{label}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Search + filter */}
+        <div className="flex flex-col sm:flex-row gap-3 mb-5">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4" style={{ color: TEXT_MUTED }} />
             <Input
               placeholder="Search by employee ID..."
               value={search}
@@ -309,10 +356,9 @@ export default function ProfessorsAdminPage() {
           </div>
           <select
             value={departmentFilter}
-            onChange={(e) => setDepartmentFilter(
-              e.target.value === 'all' ? 'all' : Number(e.target.value),
-            )}
-            className="h-9 border border-input rounded-md px-3 text-sm bg-background min-w-[200px]"
+            onChange={(e) => setDepartmentFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+            className="h-9 rounded-lg px-3 text-sm min-w-[200px]"
+            style={{ backgroundColor: CARD, border: `1px solid ${BORDER}`, color: NAVY_DARK }}
           >
             <option value="all">All departments</option>
             {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -320,71 +366,73 @@ export default function ProfessorsAdminPage() {
         </div>
 
         {isLoading ? (
-          <div className="space-y-2">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-32 w-full rounded-2xl" />)}</div>
+        ) : filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center text-center rounded-2xl py-16 px-6" style={{ backgroundColor: CARD, border: `1px solid ${BORDER}` }}>
+            <div className="size-12 rounded-full flex items-center justify-center mb-4" style={{ backgroundColor: CARD_SOFT }}>
+              <GraduationCap className="size-6" style={{ color: NAVY_SOFT }} />
+            </div>
+            <p className="text-sm font-semibold" style={{ color: NAVY_DARK }}>No professors found</p>
+            <p className="text-xs mt-1" style={{ color: TEXT_MUTED }}>Try a different search or filter.</p>
+          </div>
         ) : (
-          <Card>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Employee ID</TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Title</TableHead>
-                  <TableHead>Department</TableHead>
-                  <TableHead>Specialization</TableHead>
-                  <TableHead>Contact</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
-                      No professors found.
-                    </TableCell>
-                  </TableRow>
-                ) : filtered.map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell className="font-mono font-semibold text-primary">{p.employee_id}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <span>{p.first_name} {p.last_name}</span>
-                        {p.roles?.includes('dean') && (
-                          <Badge className="bg-amber-100 text-amber-900 hover:bg-amber-100">Dean</Badge>
-                        )}
-                        {!p.is_teaching && (
-                          <Badge variant="outline" className="text-xs">Inactive</Badge>
-                        )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {filtered.map((p) => {
+              const isDean = p.roles?.includes('dean')
+              const acc = isDean ? GOLD : p.is_teaching ? NAVY_SOFT : RED
+              return (
+                <div
+                  key={p.id}
+                  className="group relative rounded-2xl p-4 pl-5 overflow-hidden transition-all duration-300 hover:-translate-y-0.5"
+                  style={{ backgroundColor: CARD, border: `1px solid ${BORDER}`, boxShadow: '0 1px 3px rgba(31,42,56,0.04)' }}
+                  onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 16px 34px -18px rgba(31,42,56,0.3)'; e.currentTarget.style.borderColor = tint(acc, 55) }}
+                  onMouseLeave={(e) => { e.currentTarget.style.boxShadow = '0 1px 3px rgba(31,42,56,0.04)'; e.currentTarget.style.borderColor = BORDER }}
+                >
+                  <span className="absolute top-0 left-0 h-full w-1.5" style={{ background: `linear-gradient(to bottom, ${acc}, ${tint(acc, 60)})` }} />
+                  <div className="flex items-start gap-3.5">
+                    <div className="relative flex-shrink-0">
+                      <div className="size-12 rounded-full flex items-center justify-center text-white font-semibold text-sm" style={{ background: `linear-gradient(135deg, ${NAVY}, ${NAVY_SOFT})` }}>
+                        {initialsOf(p.first_name, p.last_name)}
                       </div>
-                    </TableCell>
-                    <TableCell><Badge variant="outline">{p.title}</Badge></TableCell>
-                    <TableCell>{p.department_name ?? '—'}</TableCell>
-                    <TableCell>{p.specialization ?? '—'}</TableCell>
-                    <TableCell className="text-xs">{p.phone_number ?? p.contact_email ?? '—'}</TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        {!p.roles?.includes('dean') && (
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            onClick={() => openPromote(p)}
-                            title="Promote to Dean"
-                          >
-                            <Crown className="size-3.5 text-amber-500" />
-                          </Button>
-                        )}
-                        <Button variant="ghost" size="icon-xs" onClick={() => openEdit(p)} title="Edit">
-                          <Pencil className="size-3.5" />
-                        </Button>
-                        <Button variant="ghost" size="icon-xs" onClick={() => setDeleteId(p.id)} title="Delete">
-                          <Trash2 className="size-3.5 text-destructive" />
-                        </Button>
+                      {isDean && (
+                        <span className="absolute -bottom-1 -right-1 size-5 rounded-full flex items-center justify-center" style={{ background: `linear-gradient(135deg, ${GOLD}, #9a7a55)`, border: `2px solid ${CARD}` }}>
+                          <Crown className="size-2.5 text-white" />
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-serif text-base truncate" style={{ color: NAVY_DARK }}>{p.first_name} {p.last_name}</h3>
+                        {isDean && <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full" style={{ color: GOLD, backgroundColor: tint(GOLD, 16) }}>Dean</span>}
+                        {!p.is_teaching && <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full" style={{ color: RED, backgroundColor: tint(RED, 12) }}>Inactive</span>}
                       </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
+                      <p className="inline-flex items-center gap-1 text-[12px] font-mono font-bold mt-0.5" style={{ color: GOLD }}>
+                        <Hash className="size-3" />{p.employee_id}
+                      </p>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs" style={{ color: TEXT_MUTED }}>
+                        <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: STEEL }}>{p.title}</span>
+                        <span className="inline-flex items-center gap-1.5"><Building2 className="size-3.5" style={{ color: NAVY_SOFT }} />{p.department_name ?? '—'}</span>
+                      </div>
+                      {p.specialization && <p className="text-xs mt-1 truncate" style={{ color: TEXT_MUTED }}>{p.specialization}</p>}
+                    </div>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      {!isDean && (
+                        <button onClick={() => openPromote(p)} title="Promote to Dean" className="size-8 rounded-lg inline-flex items-center justify-center transition-colors" style={{ color: GOLD, backgroundColor: tint(GOLD, 12), border: `1px solid ${tint(GOLD, 30)}` }}>
+                          <Crown className="size-3.5" />
+                        </button>
+                      )}
+                      <button onClick={() => openEdit(p)} title="Edit" className="size-8 rounded-lg inline-flex items-center justify-center transition-colors" style={{ color: NAVY_SOFT, backgroundColor: CARD_SOFT, border: `1px solid ${BORDER}` }}>
+                        <Pencil className="size-3.5" />
+                      </button>
+                      <button onClick={() => setDeleteId(p.id)} title="Delete" className="size-8 rounded-lg inline-flex items-center justify-center transition-colors hover:bg-red-50" style={{ color: RED, border: `1px solid ${BORDER}` }}>
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
         )}
 
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -507,7 +555,7 @@ export default function ProfessorsAdminPage() {
 
             <DialogFooter>
               <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-              <Button onClick={() => void handleSubmit()} disabled={createMut.isPending || updateMut.isPending}>
+              <Button onClick={() => void handleSubmit()} disabled={createMut.isPending || updateMut.isPending} style={{ background: `linear-gradient(135deg, ${NAVY}, ${NAVY_SOFT})`, color: '#fff' }}>
                 {editing ? 'Update' : 'Create'}
               </Button>
             </DialogFooter>
@@ -607,8 +655,8 @@ export default function ProfessorsAdminPage() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setPromoting(null)}>Cancel</Button>
-              <Button onClick={() => void handlePromote()} disabled={promoteMut.isPending}>
-                Promote
+              <Button onClick={() => void handlePromote()} disabled={promoteMut.isPending} style={{ background: `linear-gradient(135deg, ${GOLD}, #9a7a55)`, color: '#fff' }}>
+                <Crown className="size-3.5" /> Promote
               </Button>
             </DialogFooter>
           </DialogContent>

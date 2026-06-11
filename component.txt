@@ -1,0 +1,211 @@
+=========================================================================
+  Smart University Assistant — Hardware Component List
+  ESP32-Based Voice Kiosk with RFID Authentication + TFT Display
+=========================================================================
+
+#   Component                   Model / Specification                   Interface       Qty   Est. Cost   Have?   Purpose
+--- --------------------------  --------------------------------------  --------------- ----- ----------- ------- -----------------------------------------------
+1   Microcontroller             ESP32-S3-DevKitC-1 (N16R8)             —               1     $8-10       [x]     Central controller; 16MB Flash, 8MB PSRAM
+                                - Wi-Fi enabled                                                                  Wi-Fi communication with backend API
+                                - Onboard WS2812 RGB LED (GPIO 38)                                              Status indication
+
+2   RFID Reader                 MFRC522 (RC522) — 13.56 MHz            HSPI            1     $3          [x]     Reads student MIFARE cards for authentication
+                                - Operating voltage: 3.3V                                                        WIRING: SCK→37, MOSI→35, MISO→36, SS→34, RST→8
+
+3   RFID Cards / Tags           MIFARE Classic 1K — 13.56 MHz          —               10    $5          [x]     Student ID cards; each UID mapped in database
+
+4   I2S MEMS Microphone         INMP441                                I2S (Port 0)    1     $3          [ ]     Captures voice input at 16kHz mono for STT
+                                - 24-bit output in 32-bit I2S frame                                               WIRING: SCK→6, WS→5, SD→7, L/R→GND
+                                - Omnidirectional
+                                - Operating voltage: 3.3V
+
+5   I2S Amplifier               MAX98357A                              I2S (Port 1)    1     $3          [ ]     Decodes I2S digital audio and drives the speaker
+                                - Built-in DAC + Class D amplifier                                               WIRING: BCLK→21, LRC→47, DOUT→48
+                                - 3.2W output into 4 ohm
+                                - Operating voltage: 3.3V–5V
+
+6   Speaker                     3W 4 Ohm Mini Speaker                  Wire to amp     1     $2-3        [ ]     Plays TTS audio responses to the user
+                                - 40mm or 50mm diameter
+                                - Connects directly to MAX98357A output
+
+7   Display                     3.5" TFT SPI 480x320 Red                SPI (FSPI)      1     $10-15      [x]     UI screen for kiosk with touch
+                                Driver IC: ILI9488                                                              Splash, idle, student, recording screens
+                                Resolution: 480 x 320 pixels                                                      Conversation, error messages
+                                Resistive touch
+                                WIRING: CS→2, RESET→4, DC→14, MOSI→11, SCK→12, MISO→13
+                                Touch: T_CS→33, T_IRQ→32
+
+8   Push-to-Talk Button         Momentary Tactile Push Button           GPIO            1     $1          [ ]     Triggers voice recording
+                                - With pull-up resistor (10K)                                                    WIRING: GPIO 9 (INPUT_PULLUP)
+                                - Or use internal pullup
+
+9   Power Supply                                                        —               —     $8-10       [ ]     Portable rechargeable power for entire kiosk
+                                a) 2x 18650 Li-Ion Batteries (parallel)                                                 3.7V 3000mAh each (6000mAh total), ~3-4hr runtime
+                                   - 18650 battery holder (2-slot)
+                                b) TP4056 USB-C Charging Module                                                          Charges batteries via USB-C
+                                   - Get version with DW01A protection IC
+                                c) MT3608 Boost Converter                                                             3.7V → 5V boost for display/speaker
+                                d) 19mm Metal Latching Push Button                                                       On/off switch; stainless steel
+                                Power chain: 18650s → TP4056 → Switch → MT3608 → ESP32 + peripherals
+
+10  Breadboard + Jumper Wires   Standard 830-point breadboard           —               1     $5          [x]     Prototyping; solder to perfboard for final build
+                                - Male-to-female dupont wires (40pcs)
+                                - Male-to-male dupont wires (40pcs)
+
+11  Enclosure                   3D-printed or laser-cut acrylic box     —               1     varies      [ ]     Houses all components in a presentable kiosk
+                                - Cutouts for: display, mic, speaker, RFID, button, USB
+                                - Recommended: matte black or white acrylic
+
+=========================================================================
+  UPDATED WIRING SUMMARY
+=========================================================================
+
+  RFID Reader (HSPI - moved to avoid TFT conflict):
+    SCK  → GPIO 37
+    MOSI → GPIO 35
+    MISO → GPIO 36
+    SS   → GPIO 34
+    RST  → GPIO 8
+    3.3V → 3V3
+    GND  → GND
+
+  TFT Display (ILI9488 on FSPI):
+    CS     → GPIO 2
+    RESET  → GPIO 4
+    DC/RS  → GPIO 14
+    MOSI   → GPIO 11
+    SCK    → GPIO 12
+    MISO   → GPIO 13
+    LED    → GPIO 15 (backlight control - PWM capable)
+    3.3V   → 3V3
+    GND    → GND
+
+  Touch Screen (resistive):
+    T_CS  → GPIO 33
+    T_IRQ → GPIO 32
+
+  INMP441 Microphone (I2S Port 0):
+    SCK  → GPIO 6
+    WS   → GPIO 5
+    SD   → GPIO 7
+    L/R  → GND (left channel)
+    VDD  → 3V3
+    GND  → GND
+
+  MAX98357A Speaker Amp (I2S Port 1):
+    BCLK → GPIO 21
+    LRC  → GPIO 47
+    DIN  → GPIO 48
+    GAIN → not connected (default 9dB) or tie to GND for 12dB
+    VIN  → 5V
+    GND  → GND
+
+  Push-to-Talk Button:
+    One leg  → GPIO 9
+    Other leg → GND
+    Use INPUT_PULLUP in firmware (no external resistor needed)
+
+  Onboard RGB LED:
+    GPIO 38 — built into ESP32-S3-DevKitC-1, no wiring needed
+
+=========================================================================
+  DISPLAY SCREENS (implemented in firmware)
+=========================================================================
+
+  The TFT display shows the following screens:
+
+  1. SPLASH SCREEN
+     - "Smart University Assistant" title
+     - Subtitle: "AI-Powered Kiosk"
+     - Shows for 2 seconds on startup
+
+  2. IDLE SCREEN
+     - "Tap your RFID card" prompt
+     - RFID icon
+     - Status indicators (WiFi connected, Auth status)
+     - Shows in STATE_IDLE_UNAUTH and STATE_IDLE_AUTH
+
+  3. STUDENT INFO SCREEN
+     - "Welcome!" header (green)
+     - Student name (large text)
+     - Role: "Student" or "Admin"
+     - Student UID
+     - Instructions: "Hold button to speak"
+     - Shows after successful RFID authentication
+
+  4. RECORDING SCREEN
+     - Red "RECORDING" header
+     - Animated waveform visualization (30 bars)
+     - "Speak now..." message
+     - "Release button when done" instruction
+     - Updates every 100ms
+
+  5. PROCESSING SCREEN
+     - "Processing..." header
+     - Animated spinner (8 lines)
+     - Status message (e.g., "Sending voice to AI...")
+     - Shows in STATE_SENDING
+
+  6. CONVERSATION SCREEN
+     - "Conversation" header
+     - User's transcription (word-wrapped)
+     - AI assistant response
+     - Shows after receiving response from backend
+
+  7. ERROR SCREEN
+     - Red "ERROR" header
+     - Exclamation mark icon
+     - Error message
+     - Shows in STATE_ERROR
+
+=========================================================================
+  LIBRARIES USED
+=========================================================================
+
+  - TFT_eSPI (v2.5.43) - ILI9488 TFT driver
+  - MFRC522 (v1.4.10) - RFID reader
+  - ArduinoJson (v7.4.1) - JSON parsing
+  - Adafruit NeoPixel (v1.12.0) - RGB LED
+  - ESP8266Audio (v1.9.8) - MP3 decoder for speaker
+
+=========================================================================
+  ESTIMATED TOTAL COST
+=========================================================================
+
+  Components 1-10:  ~$55-75
+  Enclosure:        ~$10-30 (depending on method)
+  ----------------------------------------
+  Grand Total:      ~$65-105
+
+=========================================================================
+  NOTES
+=========================================================================
+
+  - ESP32-S3 N16R8 variant is essential — the 8MB PSRAM is needed for
+    audio buffer allocation (224KB PCM recording + MP3 response buffering).
+    The build flags already set -DBOARD_HAS_PSRAM.
+
+  - RFID was moved from FSPI to HSPI to avoid conflict with TFT display on FSPI.
+    This allows both peripherals to work simultaneously.
+
+  - TFT_eSPI library handles the ILI9488 driver. User_Setup.h configures the display
+    for 480x320 resolution with landscape rotation.
+
+  - Touch is handled separately via resistive touch screen library (future enhancement).
+
+  - All peripherals run on 3.3V logic except the MAX98357A which takes 5V power
+    (but is 3.3V logic compatible).
+
+  - GPIOs to AVOID on ESP32-S3:
+    GPIO 0  — BOOT strapping pin
+    GPIO 45 — VSPI strapping pin
+    GPIO 46 — LOG strapping pin
+    GPIO 19 — USB_D- (USB-OTG)
+    GPIO 20 — USB_D+ (USB-OTG)
+    GPIO 43 — U0TXD (Serial monitor TX)
+    GPIO 44 — U0RXD (Serial monitor RX)
+
+  - Display implementation files: src/display.h, src/display.cpp
+  - Display integration in main.cpp state machine
+
+=========================================================================

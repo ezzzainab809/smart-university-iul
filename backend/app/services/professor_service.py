@@ -7,7 +7,7 @@ from sqlalchemy.orm import selectinload
 from app.core.exceptions import NotFoundError
 from app.models.course import Course
 from app.models.enrollment import StudentEnrollment
-from app.models.enums import EnrollmentStatus, Grade, SemesterType
+from app.models.enums import EnrollmentStatus, Grade, SemesterType, format_semester
 from app.models.faculty_member import FacultyMember
 from app.models.professor import Professor
 from app.models.student import Student
@@ -51,7 +51,8 @@ async def get_professor_courses(
     if semester:
         query = query.where(Course.semester_offered == semester.value)
     result = await db.execute(query)
-    return list(result.scalars().all())
+    # Course has lazy="joined" relationships; dedupe the joined rows.
+    return list(result.unique().scalars().all())
 
 
 async def get_course_students(
@@ -136,21 +137,28 @@ async def get_student_academic_info(
 async def get_professor_schedule(
     db: AsyncSession,
     professor_id: int,
-    semester: SemesterType,
+    term: SemesterType,
+    year: int,
 ) -> list[dict]:
-    """Get teaching schedule for a professor in a given semester."""
-    courses = await get_professor_courses(db, professor_id, semester)
+    """Get teaching schedule for a professor in a given term + year.
+
+    Courses are filtered by the bare term (``courses.semester_offered`` is
+    term-only, e.g. 'Spring'); schedule rows are filtered by the year-qualified
+    label (``schedules.semester``, e.g. 'Spring 2026').
+    """
+    courses = await get_professor_courses(db, professor_id, term)
 
     from app.models.schedule import Schedule
 
+    semester_label = format_semester(term, year)
     schedules = []
     for course in courses:
         course_schedules = await db.execute(
             select(Schedule)
             .where(Schedule.course_id == course.id)
-            .where(Schedule.semester == semester.value)
+            .where(Schedule.semester == semester_label)
         )
-        for sched in course_schedules.scalars():
+        for sched in course_schedules.unique().scalars():
             schedules.append({
                 "course_code": course.code,
                 "course_name": course.name,

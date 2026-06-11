@@ -1,0 +1,226 @@
+
+
+
+
+Islamic University of Lebanon
+«·Ã«„⁄… «·≈”·«„Ì… ›Ì ·»‰«‰
+
+
+Faculty of Engineering
+Final Year Project
+CCE Department ñ 5th Year ñ English Section
+
+Smart University Assistant
+AI Campus Companion
+
+
+Authored By:
+Mostafa Hussein, 88374
+Zainab Ezzaldeen, 89577
+Supervised By:
+Dr. Rabih Wazneh
+
+
+January 19th, 2026
+
+1. Introduction
+Modern universities rely on multiple digital platforms and administrative offices to manage academic, administrative, and student services. While these systems are effective individually, they often result in fragmented information sources that require students to navigate multiple websites, portals, and offices to obtain simple answers. This fragmentation leads to confusion, wasted time, and increased workload on university staff.
+With recent advancements in Artificial Intelligence (AI), conversational systems have emerged as powerful tools for simplifying access to information. AI-powered assistants can understand natural language, maintain context, and provide personalized responses in real time. Leveraging these capabilities in an academic environment presents a valuable opportunity to enhance the student experience.
+This project proposes the development of a Smart University Assistant ñ AI Campus Companion, an intelligent conversational system designed to serve as a centralized academic and administrative assistant. The system will be accessible through a web-based dashboard, and will also be extended to a physical robotic hardware interface using an ESP32 microcontroller, enabling voice-based interaction on campus.
+2. Project Overview
+The Smart University Assistant is an AI-driven platform that provides students with instant access to university-related information through natural language conversations. The system is built using Python FastAPI as the backend framework and integrates OpenAIís conversational AI combined with a Retrieval-Augmented Generation (RAG) pipeline to process and respond to user queries accurately and intelligently.
+The RAG pipeline works by embedding university documents and structured data into vector representations stored in PostgreSQL using the pgvector extension. When a student asks a question, the system retrieves the most relevant data chunks and passes them as context to the AI model, ensuring responses are grounded in actual university information rather than generic AI-generated content.
+The platform consists of three main interfaces:
+ï Web Dashboard: A student-facing interface for text-based chat, academic queries, and personalized degree tracking.
+ï Admin Dashboard: A management interface for university staff to maintain courses, schedules, announcements, FAQs, and monitor system analytics.
+ï Hardware Robot: An ESP32-based physical kiosk with a microphone, speaker, and RFID reader for voice-based campus interaction.
+
+The platform utilizes:
+ï PostgreSQL with pgvector extension to store structured university data and vector embeddings for RAG.
+ï Redis for session handling, caching, and performance optimization.
+ï OpenAI API for conversational AI and text embedding generation.
+3. System Scope: Problems and Queries Addressed
+The system addresses two categories of queries: public queries that require no authentication, and personalized queries that require student identity verification.
+3.1 Public Queries (No Authentication Required)
+These queries serve as an intelligent FAQ, course catalog, and campus directory accessible to anyone:
+ï Course catalog queries: available courses per department, course descriptions, credit hours, and prerequisites.
+ï Campus navigation: building locations, office directories, lab locations, and library hours.
+ï Administrative procedures: step-by-step guides for transcript requests, enrollment, withdrawal, and similar processes.
+ï University policies: tuition fees, registration deadlines, scholarship availability, grading policies, and academic calendar.
+ï Department information: department contacts, head of department, and departmental guidelines.
+3.2 Authenticated Queries (Student-Specific)
+These queries require the student to be logged in (via the web dashboard) or identified (via RFID on the robot):
+ï Current course registration: courses enrolled in the current semester, class schedule, and exam dates.
+ï Academic progress: current GPA, total credits completed, and remaining credits for graduation.
+ï Prerequisite verification: checking whether prerequisites for a desired course have been completed.
+ï Graduation readiness: degree plan completion percentage and outstanding requirements.
+ï Financial status: tuition balance, payment history, and outstanding fees.
+ï Course recommendations: AI-suggested courses for the next semester based on degree plan progress and completed prerequisites.
+3.3 Admin Functions (Admin Dashboard Only)
+ï Add, edit, and remove courses, schedules, prerequisites, and degree plans.
+ï Manage university announcements, deadlines, and FAQ entries.
+ï Update university policy documents (uploaded and embedded into the RAG pipeline).
+ï View conversation analytics: most common questions, unanswered queries, and usage statistics.
+ï Manage student records if applicable.
+4. Objectives
+1. Centralize University Information: Provide a single intelligent interface that replaces multiple fragmented systems and information sources.
+2. Improve Student Experience: Allow students to access academic and administrative information quickly through natural language queries.
+3. Personalized Academic Assistance: Enable students to track degree progress, verify prerequisites, and check graduation readiness.
+4. Reduce Administrative Load: Minimize repetitive inquiries handled by university staff by automating common questions.
+5. Demonstrate Practical AI Integration: Showcase real-world integration of AI technologies with RAG pipelines within a university environment.
+6. Introduce HumanñMachine Interaction: Enhance interaction through a physical robotic assistant capable of voice input/output and RFID-based student identification.
+5. Architecture and Methodology
+5.1 System Architecture
+The system follows a modular, service-oriented architecture consisting of the following components:
+5.1.1 Frontend Interfaces
+ï Student Web Dashboard: A web-based interface built with a modern frontend framework, providing text-based chat, degree progress visualization, and schedule viewing.
+ï Admin Dashboard: A protected web interface for university administrators to manage data, content, and view analytics.
+5.1.2 Backend (Python FastAPI)
+The backend is built with Python FastAPI, chosen for its async performance, automatic API documentation (Swagger UI), and native compatibility with the Python AI/ML ecosystem. It handles authentication, business logic, API communication, RAG pipeline orchestration, and data management.
+5.1.3 AI and RAG Pipeline
+The AI integration combines OpenAIís conversational API with a Retrieval-Augmented Generation (RAG) pipeline:
+1. University documents (policies, handbooks, procedures) are chunked into segments.
+2. Each chunk is converted into a vector embedding using OpenAIís embedding API.
+3. Embeddings are stored in PostgreSQL using the pgvector extension.
+4. When a query arrives, the system generates an embedding for the query, retrieves the most similar document chunks, and passes them as context to the AI model.
+5. The AI generates a response grounded in the retrieved university-specific data.
+5.1.4 Databases
+ï PostgreSQL with pgvector: Stores all structured academic data (courses, students, departments, schedules, financial records) as well as vector embeddings for the RAG pipeline. This eliminates the need for a separate database engine.
+ï Redis: Manages sessions, caching frequently accessed data, and rate limiting to improve overall system performance.
+5.1.5 Hardware Module (ESP32 Robot)
+A physical campus kiosk built on the ESP32 microcontroller platform:
+ï ESP32 microcontroller: Wi-Fi enabled, handles network communication with the backend API.
+ï USB microphone: Captures voice input from the student.
+ï Speaker: Plays back AI-generated audio responses via text-to-speech.
+ï RFID/NFC reader (RC522 or PN532): Reads student ID cards for authentication, enabling personalized queries without manual login.
+ï Speech pipeline: Voice input is captured by the ESP32, sent to a Speech-to-Text service, processed by the backend chat API, and the response is converted back to audio via Text-to-Speech before playback.
+5.2 Authentication Strategy
+5.2.1 Web Dashboard Authentication
+Standard email/student number and password authentication with JWT tokens. Two roles are defined: Student and Admin. Students access their personal academic data; admins access the management dashboard.
+5.2.2 Robot (Hardware) Authentication
+The hardware robot operates in two modes:
+ï Unauthenticated mode (default): Anyone can walk up and ask public queries ñ course information, campus directions, university policies, deadlines, and general FAQs. No identification needed.
+ï Authenticated mode (RFID tap): When a student taps their university ID card on the RFID reader, the system identifies the student and enables personalized queries (GPA, enrolled courses, graduation progress, financial status). The authenticated session expires after 5 minutes of inactivity for security.
+
+The following table summarizes which functions require authentication on the robot:
+
+Query TypeAuthentication RequiredCourse catalog, descriptions, prerequisitesNoCampus locations and building directionsNoUniversity policies, deadlines, proceduresNoScholarship and financial aid informationNoPersonal GPA and academic standingYes (RFID)Enrolled courses and class scheduleYes (RFID)Graduation readiness and degree progressYes (RFID)Financial balance and tuition statusYes (RFID)5.3 Development Methodology
+The project follows an iterative and modular development approach:
+1. Requirements Analysis: Identify common student queries, administrative processes, and data sources.
+2. Database Design: Define PostgreSQL schemas for academic data and pgvector tables for RAG embeddings.
+3. Backend Development: Implement FastAPI endpoints for authentication, data management, chat processing, and RAG pipeline.
+4. RAG Pipeline Setup: Chunk university documents, generate embeddings, and implement the retrieval-and-generation workflow.
+5. Frontend Development: Build the student chat dashboard and admin management panel.
+6. Hardware Integration: Assemble the ESP32 robot with microphone, speaker, and RFID reader; connect to backend APIs.
+7. Testing and Validation: Validate system accuracy, response quality, response time, and overall usability through simulated student interactions.
+6. Data Requirements
+6.1 Structured Data (PostgreSQL)
+The following database tables form the structured data backbone of the system:
+
+TableKey FieldsPurposeStudentsid, name, email, student_number, password_hash, department_id, enrollment_year, rfid_uidStudent identity and authenticationDepartmentsid, name, head_of_department, building, contact_infoDepartment directoryCoursesid, code, name, description, credits, department_id, semester_offeredCourse catalogPrerequisitescourse_id, prerequisite_course_idPrerequisite chain mappingDegree_Plansid, department_id, total_credits_requiredGraduation requirements per departmentDegree_Plan_Coursesdegree_plan_id, course_id, is_electiveRequired courses per degree planStudent_Enrollmentsstudent_id, course_id, semester, year, grade, statusAcademic records and grade trackingSchedulescourse_id, semester, year, day, start_time, end_time, room, instructorWeekly class timetablesExamscourse_id, semester, year, type, date, time, roomExam scheduleAnnouncementsid, title, content, department_id, created_at, expires_atUniversity and department announcementsFAQsid, category, question, answerCommon administrative Q&ACampus_Locationsid, name, type, description, floor, directions_textBuilding and office directoryTuition_Feesdepartment_id, year, per_credit_fee, fixed_feesFee structureFinancial_Recordsstudent_id, semester, year, amount_due, amount_paid, statusStudent financial trackingConversation_Logsid, student_id, messages (JSONB), created_atChat history stored as JSONB6.2 University Knowledge Base (RAG Dataset)
+The RAG pipelineís effectiveness depends entirely on the quality and completeness of the underlying knowledge base. This dataset is the primary source the AI uses to answer general university questions. It consists of organized text documents that are chunked, embedded into vectors, and stored in pgvector for semantic retrieval. The following categories define the complete knowledge base:
+Category 1: University Overview
+ï University history, mission statement, and vision.
+ï List of campuses with addresses and contact information.
+ï Faculties and departments with descriptions.
+ï Academic calendar: semester start/end dates, holidays, registration periods, exam periods.
+ï Working hours for each campus, office, and service.
+ï General contact directory: phone numbers, emails, and office locations per department.
+Category 2: Admissions and Registration
+ï Admission requirements per faculty (documents needed, GPA thresholds, entrance exams).
+ï Step-by-step registration process for new and returning students.
+ï Add/drop and course withdrawal procedures with deadlines.
+ï Transfer student policies and credit equivalence rules.
+ï Required documents for enrollment and re-enrollment.
+Category 3: Academic Policies
+ï Grading system: grade definitions, GPA scale, and calculation method.
+ï Academic probation and dismissal rules.
+ï Attendance policy and consequences for excessive absences.
+ï Academic integrity and cheating policy.
+ï Course repeat rules and grade replacement policy.
+ï Maximum and minimum course load per semester.
+ï Graduation requirements per department (credits, GPA threshold, mandatory courses).
+Category 4: Financial Information
+ï Tuition fees per faculty/department per credit hour.
+ï Accepted payment methods (OMT, bank transfer, cash, etc.).
+ï Payment deadlines and late fee penalties.
+ï Scholarship types, eligibility criteria, and application procedures.
+ï Financial aid and installment plan procedures.
+ï Refund policy for course withdrawal.
+Category 5: Student Services
+ï Library hours, borrowing rules, and available resources.
+ï IT services: Wi-Fi access, student email accounts, LMS login instructions.
+ï Student ID card issuance and replacement process.
+ï Transcript request procedure, processing time, and fees.
+ï Equivalence and credential evaluation process.
+ï Health services, parking, transportation, and cafeteria information.
+Category 6: Campus and Facilities Directory
+ï Building names and what each building contains (labs, lecture halls, offices).
+ï Floor-by-floor directory for key buildings.
+ï Locations of key offices: deanís office, registrar, accounting, student affairs.
+ï Lab availability and equipment information.
+Category 7: Department-Specific Content (CCE as Primary Demo)
+ï CCE degree plan: all required courses, elective options, and credit breakdown.
+ï Course descriptions for every CCE course offered.
+ï Typical semester-by-semester study plan (recommended course sequence).
+ï Lab equipment and software available in CCE labs.
+ï Faculty members, their specializations, and office hours.
+ï Final Year Project guidelines and requirements.
+
+The knowledge base is organized as a collection of structured markdown files, one per category or sub-topic:
+
+FileContentuniversity_overview.mdHistory, mission, campuses, working hours, contact directoryacademic_calendar.mdSemester dates, holidays, registration and exam periodsadmissions.mdAdmission requirements, enrollment process, required documentsregistration_procedures.mdAdd/drop, withdrawal, transfer, re-enrollment stepsgrading_policy.mdGrading scale, GPA calculation, probation rules, repeat policyattendance_policy.mdAttendance rules and consequencestuition_and_fees.mdFee structure per faculty, payment methods, deadlines, late feesscholarships.mdScholarship types, eligibility, application processstudent_services.mdLibrary, IT, ID card, transcript, health servicescampus_directory.mdBuildings, floors, office locations, directionscce_degree_plan.mdCCE required courses, electives, credit breakdown, study plancce_courses.mdIndividual course descriptions for all CCE offeringscce_faculty.mdFaculty members, specializations, office hoursfaq_general.mdCommon questions about university life and proceduresfaq_administrative.mdStep-by-step guides for administrative tasksData Sources
+For the Final Year Project, the knowledge base data will be sourced from: the IUL official website and publicly available pages, any obtainable official documents such as the student handbook or course catalogs, and first-hand student knowledge compiled by the project team based on their experience at the university. The admin dashboard also provides an upload mechanism to ingest new documents into the RAG pipeline for ongoing maintenance.
+6.3 RAG Embeddings Table Structure
+All knowledge base documents are processed through the following pipeline: each document is split into overlapping text chunks (approximately 500ñ800 tokens each), each chunk is converted to a 1536-dimensional vector using OpenAIís embedding API, and the results are stored in the following pgvector table:
+
+FieldTypePurposeidSERIAL PRIMARY KEYUnique identifiercontentTEXTThe original text chunkembeddingVECTOR(1536)OpenAI embedding vectorsource_documentVARCHAROrigin file name (e.g., tuition_and_fees.md)chunk_indexINTEGERPosition within the source documentmetadataJSONBAdditional tags: category, department, last_updated6.4 Structured Data Population Strategy
+For the Final Year Project demonstration, the PostgreSQL database will be seeded with realistic mock data: 5ñ10 departments, 50ñ100 courses with prerequisite chains, sample students with enrollment histories, and realistic schedules. The admin dashboard provides the mechanism for ongoing data management in a production scenario.
+7. Backend Deliverables
+The following API modules and services constitute the backend deliverables:
+1. Authentication API: Student and admin login/registration with JWT token management and role-based access control.
+2. Student Data API: Endpoints for retrieving student profiles, enrolled courses, GPA, degree progress, and financial records.
+3. University Data API: Endpoints for querying courses, schedules, departments, prerequisites, campus locations, announcements, and FAQs.
+4. Chat API: The core conversational endpoint that receives a user message, queries the RAG pipeline for relevant context, calls the OpenAI API with context, and returns an AI-generated response.
+5. RAG Pipeline Service: Document ingestion module that chunks documents, generates embeddings via OpenAI, and stores them in pgvector. Includes a retrieval function for similarity search.
+6. Conversation History API: Store and retrieve past chat sessions per student for continuity.
+7. Admin CRUD API: Full create, read, update, delete operations for courses, schedules, FAQs, announcements, and policy documents.
+8. Voice Endpoint: Accepts audio input from the ESP32 robot, passes it through Speech-to-Text, processes via the Chat API, converts the response to audio via Text-to-Speech, and returns the audio stream.
+9. RFID Authentication Endpoint: Receives the RFID UID from the hardware robot and returns a short-lived session token for the identified student.
+10. Database Schema and Seed Data: Complete PostgreSQL schema with pgvector extension, migrations, and seed scripts for demonstration data.
+11. API Documentation: Auto-generated interactive documentation via FastAPIís built-in Swagger UI.
+8. Hardware Stack
+The physical robot component consists of the following hardware:
+
+ComponentSpecificationPurposeMicrocontrollerESP32 (Wi-Fi enabled)Central controller; handles network communication with backend APIMicrophoneUSB microphone or I2S MEMS microphone (e.g., INMP441)Captures voice input from the userSpeaker3W speaker with MAX98357A I2S amplifierPlays back AI-generated audio responsesRFID ReaderRC522 or PN532 NFC/RFID moduleReads student ID cards for authenticationPower Supply5V USB or regulated power adapterPowers the ESP32 and peripheralsEnclosure3D-printed or pre-fabricated caseHouses all components in a presentable kiosk form
+The hardware communication flow:
+6. Student taps ID card on RFID reader (optional, for personalized queries).
+7. Student speaks into the microphone.
+8. ESP32 captures audio and sends it to the backend Voice Endpoint via HTTP/WebSocket.
+9. Backend converts speech to text, processes the query through the Chat API and RAG pipeline.
+10. Backend converts the AI response to audio via Text-to-Speech.
+11. Audio is streamed back to the ESP32 and played through the speaker.
+9. Expected Outcomes
+By the end of the project, the following outcomes are expected:
+ï A fully functional AI-powered university assistant with RAG-grounded responses, capable of handling both public and personalized academic queries.
+ï A student web dashboard for text-based interaction, degree tracking, and schedule viewing.
+ï An admin dashboard for managing university data, content, and viewing conversation analytics.
+ï A working ESP32-based robotic prototype with voice interaction and RFID-based student identification.
+ï A centralized platform that reduces confusion and improves access to university information.
+ï Improved efficiency in handling common student inquiries, reducing load on administrative staff.
+10. Future Enhancements
+Potential future improvements include:
+ï Mobile application support (iOS and Android).
+ï Integration with the universityís existing Student Information System (SIS) for live data synchronization.
+ï Integration with Learning Management Systems (LMS) such as Moodle.
+ï Multilingual support (Arabic and French in addition to English).
+ï Advanced analytics dashboard with student behavior trends and predictive insights.
+ï Integration with campus IoT devices (smart classrooms, automated attendance systems).
+ï Offline mode for the hardware robot under limited network connectivity.
+11. Conclusion
+The Smart University Assistant ñ AI Campus Companion aims to transform how students interact with university services by providing a single, intelligent, and accessible platform. By combining conversational AI with a Retrieval-Augmented Generation pipeline, a robust FastAPI backend, and a physical ESP32-based robotic interface with RFID authentication, the system addresses common challenges faced by students while demonstrating practical applications of AI in education.
+This project not only enhances the academic experience but also showcases modern software engineering practices, AI integration with RAG, and humanñcomputer interaction through both web and physical interfaces, making it a strong and relevant Final Year Project with real-world applicability.
+Smart University Assistant ñ AI Campus Companion
+
+Page 2
+

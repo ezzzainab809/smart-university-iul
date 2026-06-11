@@ -161,9 +161,11 @@ async def get_schedules(
     skip: int = 0,
     limit: int = 50,
 ) -> list[Schedule]:
-    # ScheduleRead uses only Schedule's own columns; don't drag in the joined
-    # Course (which cascades into the professor/prerequisite graph).
-    query = select(Schedule).options(lazyload(Schedule.course))
+    # ScheduleRead needs course code/name, so eager-load Schedule.course via a
+    # separate query (selectin) instead of lazy-loading it during serialization
+    # (which fails outside the async context). Course's own prerequisite graph
+    # stays lazy="select", so this does not cascade.
+    query = select(Schedule).options(selectinload(Schedule.course))
     if course_id:
         query = query.where(Schedule.course_id == course_id)
     if semester:

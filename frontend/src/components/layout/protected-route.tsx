@@ -27,3 +27,20 @@ export function RequireProfessor({ children }: { children: React.ReactNode }) {
   if (!isProfessor) return <Navigate to="/" replace />
   return <>{children}</>
 }
+export function RequireDepartmentHead({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isDepartmentHead } = useAuthStore()
+  const location = useLocation()
+
+  if (!isAuthenticated) return <Navigate to="/hod/login" state={{ from: location }} replace />
+  if (!isDepartmentHead) return <Navigate to="/" replace />
+  return <>{children}</>
+}
+
+export function RequireDean({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isDean } = useAuthStore()
+  const location = useLocation()
+
+  if (!isAuthenticated) return <Navigate to="/dean/login" state={{ from: location }} replace />
+  if (!isDean) return <Navigate to="/" replace />
+  return <>{children}</>
+}

@@ -43,7 +43,7 @@ describe('auth-store', () => {
   })
 
   it('setUser updates user', () => {
-    const user = { id: 1, email: 'test@iul.edu.lb', roles: ['student' as const], is_active: true, rfid_tag: null }
+    const user = { id: 1, email: 'test@iul.edu.lb', role: 'student' as const, is_active: true, rfid_tag: null }
     useAuthStore.getState().setUser(user)
     expect(useAuthStore.getState().user).toEqual(user)
   })

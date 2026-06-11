@@ -41,7 +41,7 @@ export default function StudentAcademicPage() {
   return (
     <div className="max-w-6xl mx-auto px-6 py-10">
       <Link
-        to="/professor/courses"
+        to="/courses"
         className="inline-flex items-center gap-2 text-xs tracking-wide uppercase font-semibold mb-6"
         style={{ color: IUL_ACCENT_DARK }}
       >

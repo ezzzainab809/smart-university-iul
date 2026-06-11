@@ -1,10 +1,12 @@
 """Department Head routes."""
 
 from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import get_current_department_head
 from app.models.department_head import DepartmentHead
+from app.schemas.announcement import ScopedAnnouncementCreate
 from app.services.department_head_service import (
     create_department_announcement,
     get_department_courses,
@@ -82,14 +84,11 @@ async def get_department_students_endpoint(
 
 @router.post("/department/announcements")
 async def create_department_announcement_endpoint(
-    title: str,
-    content: str,
-    priority: str = "normal",
+    data: ScopedAnnouncementCreate,
     dept_head: DepartmentHead = Depends(get_current_department_head),
+    db: AsyncSession = Depends(get_db),
 ):
     """Create a department-level announcement."""
-    async for db in get_db():
-        announcement = await create_department_announcement(
-            db, dept_head.department_id, title, content, priority
-        )
-        return announcement
+    return await create_department_announcement(
+        db, dept_head.department_id, data.title, data.content, data.priority
+    )

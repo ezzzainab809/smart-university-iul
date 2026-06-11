@@ -1,0 +1,15 @@
+CCE Program Overview — Bachelor of Engineering in Computer and Communications Engineering
+
+The Department of Computer and Communications Engineering (CCE), within the Faculty of Engineering and Technology, offers the Bachelor of Engineering in Computer and Communications Engineering. The program prepares engineers who can design, build, and secure modern computing and communication systems, spanning hardware, software, networks, and intelligent systems.
+
+Program objectives. CCE graduates are expected to apply mathematics, science, and engineering to solve real computing and communications problems; to design hardware and software systems that meet specified needs under realistic constraints; to work effectively on teams and communicate professionally; and to act ethically while continuing to learn throughout their careers.
+
+Student outcomes. By graduation, students can analyze and design digital and embedded systems, implement and evaluate algorithms and data structures, build and secure networked and software systems, apply artificial-intelligence and machine-learning techniques, and integrate these skills in a substantial capstone project. Outcomes are assessed each year as part of program quality review.
+
+Curriculum structure. The degree follows a structured eight-semester core sequence of roughly 42 credits in the modeled CCE courses, on top of a shared engineering foundation in mathematics, physics, and programming. The structure has four phases: a foundation phase (mathematics, physics, digital logic, and data structures), a core systems phase (computer architecture, operating systems, databases, networks), an advanced and specialization phase (artificial intelligence, machine learning, cybersecurity, embedded systems, software engineering, web development), and a capstone phase (the two-part Final Year Project).
+
+Foundation courses. CCE students take supporting courses including Calculus I (MATH201) and Calculus II (MATH202) and Physics I (PHYS201), which provide the mathematical and physical basis for engineering analysis. These are taken early and act as prerequisites or background for later technical courses.
+
+The CCE core sequence. The major's core comprises courses numbered CCE200 through CCE410: Digital Logic Design, Data Structures, Computer Architecture, Operating Systems, Database Systems, Computer Networks, Software Engineering, Artificial Intelligence, Web Development, Embedded Systems, Machine Learning, Cybersecurity, and the two Final Year Project courses. Each course, its credits, the semester it is offered, and its content are detailed in the CCE Course Catalog, and the order in which they must be taken is explained in the CCE Prerequisite Structure document.
+
+Specializations and careers. In the advanced phase students can emphasize a track — artificial intelligence and machine learning, cybersecurity, computer networks, or software and web engineering — by their choice of focus and project. Career paths and the courses behind each track are described in the CCE Specialization Tracks document. Graduates work as software, network, security, embedded, and AI engineers, among other roles.

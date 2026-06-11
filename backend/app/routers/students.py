@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import get_current_student
+from app.models.enums import SemesterType, format_semester
 from app.models.student import Student
 from app.schemas.student import (
     DegreeProgressResponse,
@@ -114,10 +115,12 @@ async def get_my_exams(
 
 @router.get("/me/schedule")
 async def get_my_schedule(
-    semester: str = Query(..., description="e.g. 'Spring 2026'"),
+    term: SemesterType = Query(..., description="Academic term, e.g. 'Spring'"),
+    year: int = Query(..., ge=2000, le=2100, description="Calendar year, e.g. 2026"),
     student: Student = Depends(get_current_student),
     db: AsyncSession = Depends(get_db),
 ):
+    semester = format_semester(term, year)
     schedules = await student_service.get_student_schedule(db, student.id, semester)
     return [
         {

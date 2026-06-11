@@ -66,11 +66,13 @@ async def process_message(
         if msg.get("role") == "tool" and msg.get("name") == "search_knowledge_base":
             try:
                 result = json.loads(msg["content"])
-                if result.get("found") and result.get("results"):
-                    for r in result["results"]:
+                # _search_knowledge_base returns the chunks under "data", each
+                # with a "score" key (see function_executor / rag_service).
+                if result.get("found") and result.get("data"):
+                    for r in result["data"]:
                         sources.append({
                             "document": r["source"],
-                            "relevance_score": r["relevance"],
+                            "relevance_score": r["score"],
                         })
             except (json.JSONDecodeError, KeyError):
                 pass

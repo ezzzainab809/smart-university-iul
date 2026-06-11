@@ -3,11 +3,9 @@ import {
   useAdminAnnouncements, useCreateAnnouncement, useUpdateAnnouncement, useDeleteAnnouncement,
   useDepartments, useFaculties, useAdminCourses,
 } from '@/hooks/queries/use-admin-queries'
-import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -17,15 +15,29 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Plus, Pencil, Trash2 } from 'lucide-react'
+import { Plus, Pencil, Trash2, Megaphone, Calendar, Clock, Users, AlertTriangle, Info, Bell } from 'lucide-react'
 import type { Announcement, AnnouncementPayload, AnnouncementRole } from '@/types'
-import { cn } from '@/lib/utils'
 
-const PRIORITY_STYLES: Record<string, string> = {
-  high: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-  normal: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300',
-  low: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
+// ─── Theme tokens ─────────────────────────────────────────────────────────────
+const NAVY = 'var(--iul-navy)'
+const NAVY_DARK = 'var(--iul-navy-dark)'
+const NAVY_SOFT = 'var(--iul-navy-soft)'
+const GOLD = 'var(--iul-gold)'
+const BORDER = 'var(--iul-border)'
+const CARD = 'var(--iul-bg-card)'
+const CARD_SOFT = 'var(--iul-bg-card-soft)'
+const TEXT_MUTED = 'var(--iul-text-muted)'
+const TEXT_BODY = 'var(--iul-text-body)'
+const GREEN = '#3f7355'
+const RED = '#c0392b'
+const tint = (accent: string, pct = 14) => `color-mix(in srgb, ${accent} ${pct}%, ${CARD})`
+
+const PRIORITY: Record<string, { accent: string; icon: typeof Bell }> = {
+  high: { accent: RED, icon: AlertTriangle },
+  normal: { accent: GOLD, icon: Bell },
+  low: { accent: GREEN, icon: Info },
 }
+const priorityOf = (p: string) => PRIORITY[p] ?? PRIORITY.normal!
 
 const ROLE_OPTIONS: { value: AnnouncementRole; label: string }[] = [
   { value: 'student', label: 'Students' },
@@ -245,55 +257,86 @@ export default function AnnouncementsAdminPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="max-w-4xl mx-auto px-6 py-6">
-        <div className="flex items-center justify-between mb-6">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+        {/* Header */}
+        <div className="flex items-end justify-between gap-3 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Announcements</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">Manage campus announcements</p>
+            <span
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] tracking-[0.22em] uppercase font-semibold mb-3"
+              style={{ color: GOLD, backgroundColor: CARD, border: `1px solid ${BORDER}` }}
+            >
+              <span className="size-1.5 rounded-full" style={{ backgroundColor: GOLD }} />
+              Communications
+            </span>
+            <h1 className="font-serif" style={{ fontSize: 'clamp(1.75rem, 3vw, 2.25rem)', color: NAVY_DARK, lineHeight: 1.1 }}>
+              <span className="italic" style={{ color: GOLD }}>Announcements</span>
+            </h1>
+            <p className="text-sm mt-1" style={{ color: TEXT_MUTED }}>Manage campus announcements</p>
           </div>
-          <Button onClick={openCreate} className="gap-2"><Plus className="size-4" /> Add Announcement</Button>
+          <button
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-lg text-[13px] font-semibold text-white transition-all hover:shadow-md hover:-translate-y-0.5 flex-shrink-0"
+            style={{ background: `linear-gradient(135deg, ${NAVY}, ${NAVY_SOFT})` }}
+          >
+            <Plus className="size-4" /> Add Announcement
+          </button>
         </div>
 
         {successMessage && (
-          <div className="rounded-md border border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200 text-sm px-3 py-2 mb-4">
-            {successMessage}
+          <div className="rounded-xl text-sm px-3.5 py-2.5 mb-4 flex items-center gap-2" style={{ backgroundColor: tint(GREEN, 10), border: `1px solid ${tint(GREEN, 40)}`, color: GREEN }}>
+            <Info className="size-4" /> {successMessage}
           </div>
         )}
 
         {isLoading ? (
-          <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-xl" />)}</div>
+          <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}</div>
+        ) : announcements.length === 0 ? (
+          <div className="flex flex-col items-center justify-center text-center rounded-2xl py-16 px-6" style={{ backgroundColor: CARD, border: `1px solid ${BORDER}` }}>
+            <div className="size-12 rounded-full flex items-center justify-center mb-4" style={{ backgroundColor: CARD_SOFT }}>
+              <Megaphone className="size-6" style={{ color: NAVY_SOFT }} />
+            </div>
+            <p className="text-sm font-semibold" style={{ color: NAVY_DARK }}>No announcements yet</p>
+            <p className="text-xs mt-1" style={{ color: TEXT_MUTED }}>Create one with the button above.</p>
+          </div>
         ) : (
           <div className="space-y-3">
-            {announcements.map((a) => (
-              <Card key={a.id}>
-                <CardContent className="p-4">
+            {announcements.map((a) => {
+              const pr = priorityOf(a.priority)
+              const PrIcon = pr.icon
+              return (
+                <div
+                  key={a.id}
+                  className="relative rounded-2xl p-4 pl-5 overflow-hidden transition-all duration-300 hover:-translate-y-0.5"
+                  style={{ backgroundColor: CARD, border: `1px solid ${BORDER}`, boxShadow: '0 1px 3px rgba(31,42,56,0.04)', opacity: a.is_active ? 1 : 0.7 }}
+                >
+                  <span className="absolute top-0 left-0 h-full w-1.5" style={{ background: `linear-gradient(to bottom, ${pr.accent}, ${tint(pr.accent, 60)})` }} />
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <h3 className="text-sm font-semibold text-foreground">{a.title}</h3>
-                        <Badge className={cn('text-xs capitalize', PRIORITY_STYLES[a.priority])}>{a.priority}</Badge>
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <div className="size-9 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor: tint(pr.accent, 16), color: pr.accent }}>
+                        <PrIcon className="size-4" />
                       </div>
-                      <p className="text-sm text-muted-foreground line-clamp-2">{a.content}</p>
-                      <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground flex-wrap">
-                        <span>Created: {new Date(a.created_at).toLocaleDateString()}</span>
-                        {a.expires_at && <span>Expires: {new Date(a.expires_at).toLocaleDateString()}</span>}
-                        <span className="inline-flex items-center gap-1">
-                          Audience: {describeAudience(a, audienceCtx)}
-                        </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-serif text-base" style={{ color: NAVY_DARK }}>{a.title}</h3>
+                          <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full capitalize" style={{ color: pr.accent, backgroundColor: tint(pr.accent, 16) }}>{a.priority}</span>
+                        </div>
+                        <p className="text-sm mt-1 line-clamp-2" style={{ color: TEXT_BODY }}>{a.content}</p>
+                        <div className="flex items-center gap-x-4 gap-y-1 mt-2.5 text-xs flex-wrap" style={{ color: TEXT_MUTED }}>
+                          <span className="inline-flex items-center gap-1.5"><Calendar className="size-3" />{new Date(a.created_at).toLocaleDateString()}</span>
+                          {a.expires_at && <span className="inline-flex items-center gap-1.5"><Clock className="size-3" />Expires {new Date(a.expires_at).toLocaleDateString()}</span>}
+                          <span className="inline-flex items-center gap-1.5"><Users className="size-3" />{describeAudience(a, audienceCtx)}</span>
+                        </div>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-muted-foreground">{a.is_active ? 'Active' : 'Inactive'}</span>
-                        <Switch checked={a.is_active} onCheckedChange={() => void handleToggleActive(a)} />
-                      </div>
-                      <Button variant="ghost" size="icon-xs" onClick={() => openEdit(a)}><Pencil className="size-3.5" /></Button>
-                      <Button variant="ghost" size="icon-xs" onClick={() => setDeleteId(a.id)}><Trash2 className="size-3.5 text-destructive" /></Button>
+                      <Switch checked={a.is_active} onCheckedChange={() => void handleToggleActive(a)} />
+                      <button onClick={() => openEdit(a)} title="Edit" className="size-8 rounded-lg inline-flex items-center justify-center" style={{ color: NAVY_SOFT, backgroundColor: CARD_SOFT, border: `1px solid ${BORDER}` }}><Pencil className="size-3.5" /></button>
+                      <button onClick={() => setDeleteId(a.id)} title="Delete" className="size-8 rounded-lg inline-flex items-center justify-center hover:bg-red-50" style={{ color: RED, border: `1px solid ${BORDER}` }}><Trash2 className="size-3.5" /></button>
                     </div>
                   </div>
-                </CardContent>
-              </Card>
-            ))}
+                </div>
+              )
+            })}
           </div>
         )}
 
@@ -425,7 +468,7 @@ export default function AnnouncementsAdminPage() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-              <Button onClick={() => void handleSubmit()} disabled={createMut.isPending || updateMut.isPending}>{editing ? 'Update' : 'Create'}</Button>
+              <Button onClick={() => void handleSubmit()} disabled={createMut.isPending || updateMut.isPending} style={{ background: `linear-gradient(135deg, ${NAVY}, ${NAVY_SOFT})`, color: '#fff' }}>{editing ? 'Update' : 'Create'}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

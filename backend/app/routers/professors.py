@@ -2,11 +2,12 @@
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import get_current_professor
-from app.models.enums import Grade, SemesterType
+from app.models.enums import Grade, SemesterType, format_semester
 from app.models.professor import Professor
 from app.services.professor_service import (
     get_course_students,
@@ -113,10 +114,11 @@ async def get_student_academic_info_endpoint(
 
 @router.get("/me/schedule")
 async def get_professor_schedule_endpoint(
-    semester: SemesterType,
+    term: SemesterType = Query(..., description="Academic term, e.g. 'Spring'"),
+    year: int = Query(..., ge=2000, le=2100, description="Calendar year, e.g. 2026"),
     professor: Professor = Depends(get_current_professor),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get teaching schedule for the authenticated professor."""
-    async for db in get_db():
-        schedule = await get_professor_schedule(db, professor.id, semester)
-        return {"semester": semester.value, "schedule": schedule}
+    schedule = await get_professor_schedule(db, professor.id, term, year)
+    return {"semester": format_semester(term, year), "schedule": schedule}

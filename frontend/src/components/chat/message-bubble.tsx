@@ -1,9 +1,8 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Bot, User, Volume2, Square, Loader2 } from 'lucide-react'
+import { Bot, User, Volume2, Square, Copy, Check, Pencil } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { sanitize } from '@/lib/security'
-import client from '@/api/client'
 import type { ChatMessage } from '@/types'
 
 function renderContent(content: string) {
@@ -14,58 +13,60 @@ function renderContent(content: string) {
   return sanitize(html)
 }
 
-export function MessageBubble({ message }: { message: ChatMessage; speechLang?: string }) {
+function stripMarkdown(text: string) {
+  return text.replace(/\*\*(.*?)\*\*/g, '$1').replace(/\n+/g, ' ').trim()
+}
+
+const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window
+
+export function MessageBubble({
+  message,
+  speechLang = 'en-US',
+  onEdit,
+}: {
+  message: ChatMessage
+  speechLang?: string
+  onEdit?: (message: ChatMessage) => void
+}) {
   const isUser = message.role === 'user'
-  // Read-aloud uses the backend OpenAI TTS (natural voice from TTS_VOICE), not
-  // the browser's robotic speechSynthesis.
-  const [status, setStatus] = useState<'idle' | 'loading' | 'playing'>('idle')
-  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const isWelcome = message.id === 'welcome'
+  const [speaking, setSpeaking] = useState(false)
+  const [copied, setCopied] = useState(false)
 
-  const stop = () => {
-    const audio = audioRef.current
-    if (audio) {
-      audio.pause()
-      if (audio.src) URL.revokeObjectURL(audio.src)
-      audioRef.current = null
+  useEffect(() => {
+    return () => {
+      if (speaking) window.speechSynthesis.cancel()
     }
-    setStatus('idle')
-  }
+  }, [speaking])
 
-  // Stop playback if the component unmounts.
-  useEffect(() => () => stop(), [])
-
-  const toggleSpeak = async () => {
-    if (status !== 'idle') {
-      stop()
+  const toggleSpeak = () => {
+    if (!ttsSupported) return
+    if (speaking) {
+      window.speechSynthesis.cancel()
+      setSpeaking(false)
       return
     }
-    setStatus('loading')
+    window.speechSynthesis.cancel()
+    const utter = new SpeechSynthesisUtterance(stripMarkdown(message.content))
+    utter.lang = speechLang
+    utter.rate = 1
+    utter.pitch = 1
+    utter.onend = () => setSpeaking(false)
+    utter.onerror = () => setSpeaking(false)
+    window.speechSynthesis.speak(utter)
+    setSpeaking(true)
+  }
+
+  const handleCopy = async () => {
     try {
-      // Backend strips markdown and applies the configured voice/model.
-      const res = await client.post(
-        '/api/voice/tts',
-        { text: message.content },
-        { responseType: 'blob' },
-      )
-      const url = URL.createObjectURL(res.data as Blob)
-      const audio = new Audio(url)
-      audioRef.current = audio
-      const cleanup = () => {
-        URL.revokeObjectURL(url)
-        audioRef.current = null
-        setStatus('idle')
-      }
-      audio.onended = cleanup
-      audio.onerror = cleanup
-      await audio.play()
-      setStatus('playing')
-    } catch {
-      stop()
-    }
+      await navigator.clipboard.writeText(message.content)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {/* clipboard unavailable */}
   }
 
   return (
-    <div className={cn('flex gap-3 px-4 py-3', isUser && 'flex-row-reverse')}>
+    <div className={cn('flex gap-3 px-4 py-3 group', isUser && 'flex-row-reverse')}>
       <Avatar className="size-8 flex-shrink-0">
         <AvatarFallback className={cn(isUser ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
           {isUser ? <User className="size-4" /> : <Bot className="size-4" />}
@@ -74,33 +75,57 @@ export function MessageBubble({ message }: { message: ChatMessage; speechLang?: 
       <div className={cn('flex flex-col gap-1 min-w-0', isUser && 'items-end')}>
         <div
           className={cn(
-            'max-w-[min(75%,32rem)] rounded-2xl px-4 py-2.5 text-sm leading-relaxed break-words overflow-hidden',
+            'max-w-[min(75vw,32rem)] rounded-2xl px-4 py-2.5 text-sm leading-relaxed break-words overflow-hidden',
             isUser
               ? 'bg-primary text-primary-foreground rounded-br-md'
               : 'bg-muted text-foreground rounded-bl-md',
           )}
           dangerouslySetInnerHTML={{ __html: renderContent(message.content) }}
         />
-        {!isUser && message.id !== 'welcome' && (
-          <button
-            onClick={toggleSpeak}
-            disabled={status === 'loading'}
+        {!isWelcome && (
+          <div
             className={cn(
-              'flex items-center gap-1 text-xs px-2 py-1 rounded-md transition-colors',
-              status === 'playing'
-                ? 'text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              'flex items-center gap-2 text-xs transition-opacity duration-150',
+              'opacity-0 group-hover:opacity-100 focus-within:opacity-100',
             )}
-            title={status === 'playing' ? 'Stop reading' : 'Read aloud'}
           >
-            {status === 'loading' ? (
-              <><Loader2 className="size-3 animate-spin" /> Loading</>
-            ) : status === 'playing' ? (
-              <><Square className="size-3 fill-current" /> Stop</>
-            ) : (
-              <><Volume2 className="size-3" /> Listen</>
+            <button
+              onClick={handleCopy}
+              className="flex items-center gap-1 px-2 py-1 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+              title="Copy message"
+            >
+              {copied
+                ? <><Check className="size-3" /> Copied</>
+                : <><Copy className="size-3" /> Copy</>}
+            </button>
+            {isUser && onEdit && (
+              <button
+                onClick={() => onEdit(message)}
+                className="flex items-center gap-1 px-2 py-1 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                title="Edit & resend — replaces the assistant's reply"
+              >
+                <Pencil className="size-3" /> Edit
+              </button>
             )}
-          </button>
+            {!isUser && ttsSupported && (
+              <button
+                onClick={toggleSpeak}
+                className={cn(
+                  'flex items-center gap-1 px-2 py-1 rounded-md transition-colors',
+                  speaking
+                    ? 'text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                )}
+                title={speaking ? 'Stop reading' : 'Read aloud'}
+              >
+                {speaking ? (
+                  <><Square className="size-3 fill-current" /> Stop</>
+                ) : (
+                  <><Volume2 className="size-3" /> Listen</>
+                )}
+              </button>
+            )}
+          </div>
         )}
       </div>
     </div>

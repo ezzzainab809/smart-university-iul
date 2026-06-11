@@ -3,10 +3,12 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import get_current_dean
 from app.models.dean import Dean
+from app.schemas.announcement import ScopedAnnouncementCreate
 from app.services.dean_service import (
     assign_department_head,
     create_department,
@@ -87,17 +89,14 @@ async def assign_department_head_endpoint(
 
 @router.post("/faculty/announcements")
 async def create_faculty_announcement_endpoint(
-    title: str,
-    content: str,
-    priority: str = "normal",
+    data: ScopedAnnouncementCreate,
     dean: Dean = Depends(get_current_dean),
+    db: AsyncSession = Depends(get_db),
 ):
     """Create a faculty-level announcement."""
-    async for db in get_db():
-        announcement = await create_faculty_announcement(
-            db, dean.faculty_id, title, content, priority
-        )
-        return announcement
+    return await create_faculty_announcement(
+        db, dean.faculty_id, data.title, data.content, data.priority
+    )
 
 
 @router.post("/faculty/departments")

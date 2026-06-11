@@ -14,8 +14,20 @@ import {
   ClipboardList, LogOut, Menu, Mail,
   Hash, Building2, X, ArrowRight, Bell,
   AlertTriangle, Info, AlertCircle, Clock, CheckCircle2, Circle,
-  GraduationCap,
+  GraduationCap, ListPlus, Wallet, UserCheck, FileText,
+  KeyRound,
 } from 'lucide-react'
+
+// Shared IUL theme tokens (navy / gold / sand on a light card) — matches the
+// Dean & HoD portal sidebars so every portal reads as one product.
+const IUL_NAVY = 'var(--iul-navy)'
+const IUL_NAVY_DARK = 'var(--iul-navy-dark)'
+const IUL_NAVY_SOFT = 'var(--iul-navy-soft)'
+const GOLD = 'var(--iul-gold)'
+const SAND = 'var(--iul-sand)'
+const TEXT_BODY = 'var(--iul-text-body)'
+const BORDER = 'var(--iul-border)'
+const CARD = 'var(--iul-bg-card)'
 
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000
 const SEEN_KEY = 'iul-seen-announcements'
@@ -68,12 +80,18 @@ const PRIORITY_CONFIG = {
 } as const
 
 const NAV = [
+  { to: '/student/account', icon: KeyRound, label: 'Account' },
+
   { to: '/student/chat', icon: MessageSquare, label: 'AI Assistant' },
   { to: '/student/schedule', icon: Calendar, label: 'My Schedule' },
   { to: '/student/courses', icon: BookOpen, label: 'My Courses' },
+  { to: '/student/registration', icon: ListPlus, label: 'Registration' },
   { to: '/student/progress', icon: TrendingUp, label: 'Degree Progress' },
   { to: '/student/transcript', icon: GraduationCap, label: 'Transcript' },
   { to: '/student/exams', icon: ClipboardList, label: 'Exam Schedule' },
+  { to: '/student/attendance', icon: UserCheck, label: 'Attendance' },
+  { to: '/student/materials', icon: FileText, label: 'Materials' },
+  { to: '/student/fees', icon: Wallet, label: 'Fees & Tuition' },
 ]
 
 function NotificationsPanel({ onClose, onSeenChange }: { onClose: () => void; onSeenChange: () => void }) {
@@ -114,7 +132,7 @@ function NotificationsPanel({ onClose, onSeenChange }: { onClose: () => void; on
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-border">
         <div className="flex items-center gap-2">
-          <Bell className="size-4 text-blue-600 dark:text-blue-400" />
+          <Bell className="size-4" style={{ color: GOLD }} />
           <h3 className="text-sm font-bold text-foreground">Notifications</h3>
           {unseenCount > 0 && (
             <span className="text-[10px] font-medium text-muted-foreground">
@@ -239,7 +257,10 @@ function StudentProfileCard({ onClose }: { onClose: () => void }) {
       {/* Top section: Avatar + Name */}
       <div className="flex items-center gap-3.5 px-5 pt-5 pb-4">
         <Avatar size="lg" className="size-16 ring-2 ring-border flex-shrink-0">
-          <AvatarFallback className="bg-gradient-to-br from-blue-500 to-blue-700 text-white text-xl font-bold">
+          <AvatarFallback
+            className="text-white text-xl font-bold"
+            style={{ background: `linear-gradient(135deg, ${IUL_NAVY}, ${IUL_NAVY_SOFT})` }}
+          >
             {initials}
           </AvatarFallback>
         </Avatar>
@@ -255,7 +276,11 @@ function StudentProfileCard({ onClose }: { onClose: () => void }) {
                 </p>
               )}
               {yearLabel && (
-                <Badge variant="secondary" className="mt-1.5 text-[10px] px-2 py-0.5 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 border-0">
+                <Badge
+                  variant="secondary"
+                  className="mt-1.5 text-[10px] px-2 py-0.5 border-0 font-semibold tracking-wide"
+                  style={{ backgroundColor: 'rgba(184,148,108,0.16)', color: GOLD }}
+                >
                   {yearLabel}
                 </Badge>
               )}
@@ -273,23 +298,23 @@ function StudentProfileCard({ onClose }: { onClose: () => void }) {
         <>
           {/* Contact Information */}
           <div className="px-5 pb-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-2">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] mb-2" style={{ color: GOLD }}>
               Contact Information
             </p>
             <div className="space-y-1.5 text-xs">
               {user?.email && (
                 <div className="flex items-center gap-2.5 text-muted-foreground">
-                  <Mail className="size-3.5 flex-shrink-0 text-blue-500" />
+                  <Mail className="size-3.5 flex-shrink-0" style={{ color: IUL_NAVY_SOFT }} />
                   <span className="text-foreground truncate">{user.email}</span>
                 </div>
               )}
               <div className="flex items-center gap-2.5 text-muted-foreground">
-                <Hash className="size-3.5 flex-shrink-0 text-blue-500" />
+                <Hash className="size-3.5 flex-shrink-0" style={{ color: IUL_NAVY_SOFT }} />
                 <span className="text-foreground">ID: {profile.student_number}</span>
               </div>
               {profile.department_name && (
                 <div className="flex items-center gap-2.5 text-muted-foreground">
-                  <Building2 className="size-3.5 flex-shrink-0 text-blue-500" />
+                  <Building2 className="size-3.5 flex-shrink-0" style={{ color: IUL_NAVY_SOFT }} />
                   <span className="text-foreground">{profile.department_name}</span>
                 </div>
               )}
@@ -301,29 +326,29 @@ function StudentProfileCard({ onClose }: { onClose: () => void }) {
 
           {/* Academic Details */}
           <div className="px-5 pt-3 pb-4">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-2">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] mb-2" style={{ color: GOLD }}>
               Academic Details
             </p>
             <ul className="space-y-1.5 text-xs">
               {gpa && (
                 <li className="flex items-start gap-1.5">
-                  <span className="text-blue-500 mt-0.5">&#8226;</span>
+                  <span className="mt-0.5" style={{ color: GOLD }}>&#8226;</span>
                   <span><span className="font-semibold text-foreground">GPA:</span> {gpa.gpa.toFixed(2)} / 4.0</span>
                 </li>
               )}
               <li className="flex items-start gap-1.5">
-                <span className="text-blue-500 mt-0.5">&#8226;</span>
+                <span className="mt-0.5" style={{ color: GOLD }}>&#8226;</span>
                 <span><span className="font-semibold text-foreground">Enrolled:</span> {profile.enrollment_year}</span>
               </li>
               {gpa && (
                 <li className="flex items-start gap-1.5">
-                  <span className="text-blue-500 mt-0.5">&#8226;</span>
+                  <span className="mt-0.5" style={{ color: GOLD }}>&#8226;</span>
                   <span><span className="font-semibold text-foreground">Credits Earned:</span> {gpa.total_credits_earned} / {gpa.total_credits_attempted}</span>
                 </li>
               )}
               {degree && (
                 <li className="flex items-start gap-1.5">
-                  <span className="text-blue-500 mt-0.5">&#8226;</span>
+                  <span className="mt-0.5" style={{ color: GOLD }}>&#8226;</span>
                   <span><span className="font-semibold text-foreground">Progress:</span> {degree.completion_percentage.toFixed(0)}% complete</span>
                 </li>
               )}
@@ -334,7 +359,8 @@ function StudentProfileCard({ onClose }: { onClose: () => void }) {
           <div className="px-5 pb-4">
             <button
               onClick={() => { navigate('/student/progress'); onClose() }}
-              className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+              className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-white text-xs font-semibold transition-all hover:shadow-md"
+              style={{ background: `linear-gradient(135deg, ${IUL_NAVY}, ${IUL_NAVY_SOFT})` }}
             >
               View Full Profile
               <ArrowRight className="size-3.5" />
@@ -377,29 +403,44 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     : '?'
 
   return (
-    <aside className="flex flex-col h-full w-64 bg-sidebar text-sidebar-foreground">
-      {/* Logo + Bell */}
-      <div className="relative flex items-center justify-between px-5 py-5 border-b border-sidebar-muted">
-        <div className="flex items-center gap-3">
-          <div className="size-9 bg-sidebar-accent rounded-lg flex items-center justify-center flex-shrink-0">
-            <svg className="size-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-            </svg>
+    <aside
+      className="flex flex-col h-full w-64"
+      style={{ backgroundColor: CARD, borderRight: `1px solid ${BORDER}` }}
+    >
+      {/* Brand + Bell */}
+      <div
+        className="relative flex items-center justify-between px-5 py-5"
+        style={{ borderBottom: `1px solid ${BORDER}` }}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className="size-9 rounded-lg flex items-center justify-center flex-shrink-0"
+            style={{ background: `linear-gradient(135deg, ${IUL_NAVY}, ${IUL_NAVY_SOFT})` }}
+          >
+            <GraduationCap className="size-5" style={{ color: SAND }} />
           </div>
-          <div>
-            <p className="text-sm font-bold leading-tight">IUL Assistant</p>
-            <p className="text-xs text-sidebar-foreground/60">Student Portal</p>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold leading-tight truncate" style={{ color: IUL_NAVY_DARK }}>
+              IUL Assistant
+            </p>
+            <p className="text-[10px] tracking-[0.22em] uppercase mt-0.5" style={{ color: GOLD }}>
+              Student Portal
+            </p>
           </div>
         </div>
 
         {/* Bell icon */}
         <button
           onClick={handleToggleNotifications}
-          className="relative p-2 rounded-lg text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-muted transition-colors"
+          className="relative p-2 rounded-lg transition-colors hover:bg-black/5"
+          style={{ color: IUL_NAVY_SOFT }}
         >
           <Bell className="size-5" />
           {unseenCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold ring-2 ring-sidebar animate-in zoom-in duration-200">
+            <span
+              className="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-white text-[10px] font-bold animate-in zoom-in duration-200"
+              style={{ backgroundColor: '#c0392b', boxShadow: `0 0 0 2px ${CARD}` }}
+            >
               {unseenCount}
             </span>
           )}
@@ -410,50 +451,68 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 py-4 px-3 space-y-1">
+      <nav className="flex-1 py-5 px-3 space-y-0.5 overflow-y-auto">
+        <p className="text-[10px] tracking-[0.3em] uppercase font-semibold px-3 pb-3" style={{ color: GOLD }}>
+          Academic
+        </p>
         {NAV.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}
             onClick={onNavigate}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
-                isActive
-                  ? 'bg-sidebar-accent text-white'
-                  : 'text-sidebar-foreground/70 hover:bg-sidebar-muted hover:text-sidebar-foreground',
-              )
+            className="relative flex items-center gap-3 pl-3 pr-3 py-2.5 rounded-lg text-[13px] font-medium transition-all overflow-hidden"
+            style={({ isActive }) =>
+              isActive
+                ? {
+                    background: `linear-gradient(135deg, ${IUL_NAVY}, ${IUL_NAVY_SOFT})`,
+                    color: '#ffffff',
+                    boxShadow: '0 4px 12px -4px rgba(31,42,56,0.3)',
+                  }
+                : { color: TEXT_BODY, backgroundColor: 'transparent' }
             }
           >
-            <Icon className="size-5 flex-shrink-0" />
-            {label}
+            {({ isActive }) => (
+              <>
+                {isActive && (
+                  <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r" style={{ backgroundColor: GOLD }} />
+                )}
+                <Icon className="size-4 flex-shrink-0 transition-colors" style={{ color: isActive ? '#ffffff' : IUL_NAVY_SOFT }} />
+                <span>{label}</span>
+              </>
+            )}
           </NavLink>
         ))}
       </nav>
 
       {/* Footer */}
-      <div className="relative px-3 pb-4 border-t border-sidebar-muted pt-4 space-y-1">
+      <div className="relative px-3 pb-4 pt-3 space-y-1" style={{ borderTop: `1px solid ${BORDER}` }}>
         {showProfile && <StudentProfileCard onClose={() => setShowProfile(false)} />}
-        <div className="flex items-center justify-between px-3 py-2 text-sidebar-foreground/60">
+        <div className="flex items-center justify-between px-2 py-1.5">
           <button
             onClick={() => { setShowProfile((v) => !v); setShowNotifications(false) }}
-            className="flex items-center gap-3 hover:opacity-80 transition-opacity"
+            className="flex items-center gap-2.5 min-w-0 hover:opacity-80 transition-opacity"
           >
-            <Avatar size="sm" className="size-7 cursor-pointer ring-2 ring-sidebar-muted">
-              <AvatarFallback className="bg-blue-600 text-white text-[10px] font-bold">
+            <Avatar size="sm" className="size-8 cursor-pointer flex-shrink-0">
+              <AvatarFallback
+                className="text-white text-[10px] font-semibold"
+                style={{ background: `linear-gradient(135deg, ${IUL_NAVY}, ${IUL_NAVY_SOFT})` }}
+              >
                 {initials}
               </AvatarFallback>
             </Avatar>
-            <span className="text-xs">{profile ? `${profile.first_name} ${profile.last_name}` : 'Student'}</span>
+            <span className="text-xs font-medium truncate" style={{ color: IUL_NAVY_DARK }}>
+              {profile ? `${profile.first_name} ${profile.last_name}` : 'Student'}
+            </span>
           </button>
           <ThemeToggle />
         </div>
         <Button
           variant="ghost"
           onClick={handleLogout}
-          className="flex items-center gap-3 px-3 py-2.5 w-full justify-start rounded-lg text-sm font-medium text-sidebar-foreground/70 hover:bg-sidebar-muted hover:text-sidebar-foreground"
+          className="flex items-center gap-3 px-3 py-2.5 w-full justify-start rounded-lg text-[13px] font-medium hover:bg-black/5"
+          style={{ color: TEXT_BODY }}
         >
-          <LogOut className="size-5" />
+          <LogOut className="size-4" style={{ color: IUL_NAVY_SOFT }} />
           Logout
         </Button>
       </div>
