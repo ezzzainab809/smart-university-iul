@@ -28,14 +28,14 @@ class Settings(BaseSettings):
     # RAG
     RAG_CHUNK_SIZE: int = 512
     RAG_CHUNK_OVERLAP: int = 50
-    RAG_TOP_K: int = 5
+    RAG_TOP_K: int = 2
     # Minimum cosine-similarity score for a chunk to be passed to generation.
     # Tuned low for cross-lingual retrieval (English queries vs Arabic-source
     # chunks can score 0.20-0.35 for valid concept matches).
     RAG_MIN_SCORE: float = 0.2
 
     # Agent
-    AGENT_MODEL: str = "gpt-4o-mini"
+    # The chat/agent model is OPENAI_CHAT_MODEL (set via .env, default below).
     AGENT_TEMPERATURE: float = 0.3
     AGENT_MAX_TOKENS: int = 1024
     AGENT_MAX_CONTEXT_TURNS: int = 6

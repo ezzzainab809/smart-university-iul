@@ -2,14 +2,23 @@ import json
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import require_admin
 from app.services import voice_service
-from app.services.admin_agent_service import process_admin_message
+from app.services.admin_agent_service import (
+    process_admin_message,
+    process_admin_message_stream,
+)
+
+_SSE_HEADERS = {
+    "Cache-Control": "no-cache",
+    "Connection": "keep-alive",
+    "X-Accel-Buffering": "no",
+}
 
 router = APIRouter(prefix="/api/admin/chat", tags=["Admin Chat"],
                    dependencies=[Depends(require_admin)])
@@ -39,6 +48,20 @@ async def admin_chat(
         db, data.message, [m.model_dump() for m in data.history]
     )
     return AdminChatResponse(**result)
+
+
+@router.post("/stream")
+async def admin_chat_stream(
+    data: AdminChatRequest, db: AsyncSession = Depends(get_db),
+):
+    """Streaming (SSE) variant of POST /api/admin/chat."""
+    history = [m.model_dump() for m in data.history]
+
+    async def gen():
+        async for event in process_admin_message_stream(db, data.message, history):
+            yield f"data: {json.dumps(event)}\n\n"
+
+    return StreamingResponse(gen(), media_type="text/event-stream", headers=_SSE_HEADERS)
 
 
 @router.post("/voice")

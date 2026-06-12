@@ -16,17 +16,10 @@ logger = logging.getLogger(__name__)
 client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
 
 
-async def process_message(
-    db: AsyncSession,
-    user_id: int,
-    student_id: int | None,
-    message: str,
-    conversation_history: list[dict],
-) -> dict:
-    start_time = time.time()
-    function_call_count = 0
-
-    # Build system instructions
+def _build_messages(
+    message: str, conversation_history: list[dict], student_id: int | None
+) -> list[dict]:
+    """System prompt + capped history + the new user message."""
     auth_status = "Authenticated as student" if student_id else "Not authenticated (public user)"
     today = date.today()
     current_date_str = f"{today.isoformat()} ({today.strftime('%A')})"
@@ -37,7 +30,6 @@ async def process_message(
         .replace("{{auth_status}}", auth_status)
     )
 
-    # Build messages: system + capped history + user message
     max_history = settings.AGENT_MAX_CONTEXT_TURNS * 2
     history_slice = conversation_history[-max_history:] if len(conversation_history) > max_history else conversation_history
 
@@ -45,6 +37,38 @@ async def process_message(
     for msg in history_slice:
         messages.append({"role": msg["role"], "content": msg["content"]})
     messages.append({"role": "user", "content": message})
+    return messages
+
+
+def _collect_sources(messages: list[dict]) -> list[dict]:
+    """Pull RAG citations out of any search_knowledge_base tool results."""
+    sources = []
+    for msg in messages:
+        if msg.get("role") == "tool" and msg.get("name") == "search_knowledge_base":
+            try:
+                result = json.loads(msg["content"])
+                if result.get("found") and result.get("data"):
+                    for r in result["data"]:
+                        sources.append({
+                            "document": r["source"],
+                            "relevance_score": r["score"],
+                        })
+            except (json.JSONDecodeError, KeyError):
+                pass
+    return sources
+
+
+async def process_message(
+    db: AsyncSession,
+    user_id: int,
+    student_id: int | None,
+    message: str,
+    conversation_history: list[dict],
+) -> dict:
+    start_time = time.time()
+    function_call_count = 0
+
+    messages = _build_messages(message, conversation_history, student_id)
 
     # Create function executor
     executor = FunctionExecutor(db, student_id)
@@ -61,21 +85,7 @@ async def process_message(
     assistant_message = response.choices[0].message.content or ""
 
     # Collect RAG sources if knowledge base was called
-    sources = []
-    for msg in messages:
-        if msg.get("role") == "tool" and msg.get("name") == "search_knowledge_base":
-            try:
-                result = json.loads(msg["content"])
-                # _search_knowledge_base returns the chunks under "data", each
-                # with a "score" key (see function_executor / rag_service).
-                if result.get("found") and result.get("data"):
-                    for r in result["data"]:
-                        sources.append({
-                            "document": r["source"],
-                            "relevance_score": r["score"],
-                        })
-            except (json.JSONDecodeError, KeyError):
-                pass
+    sources = _collect_sources(messages)
 
     processing_time = round((time.time() - start_time) * 1000, 1)
     logger.info(
@@ -99,10 +109,11 @@ async def _make_api_request(messages: list[dict], tools: list | None = None):
     for attempt in range(settings.AGENT_MAX_RETRIES + 1):
         try:
             response = await client.chat.completions.create(
-                model=settings.AGENT_MODEL,
+                model=settings.OPENAI_CHAT_MODEL,
                 messages=messages,
                 tools=tools,
                 tool_choice="auto",
+                parallel_tool_calls=True,
                 temperature=settings.AGENT_TEMPERATURE,
                 max_tokens=settings.AGENT_MAX_TOKENS,
             )
@@ -199,3 +210,113 @@ async def _handle_tool_calls(
         logger.warning("Max function call depth reached (%d)", depth)
 
     return response, function_call_count
+
+
+async def process_message_stream(
+    db: AsyncSession,
+    user_id: int,
+    student_id: int | None,
+    message: str,
+    conversation_history: list[dict],
+):
+    """Streaming variant of process_message.
+
+    Yields event dicts:
+      {"type": "token", "data": <str>}                  incremental answer text
+      {"type": "done",  "data": {sources, function_calls_executed, processing_time_ms}}
+
+    Tool calls are resolved transparently: while the model emits tool calls we
+    accumulate them from the stream, execute them (sequentially — the executor
+    shares one DB session), and loop. Only the final, tool-free completion is
+    surfaced to the caller token-by-token.
+    """
+    start_time = time.time()
+    function_call_count = 0
+    depth = 0
+
+    messages = _build_messages(message, conversation_history, student_id)
+    executor = FunctionExecutor(db, student_id)
+
+    while True:
+        stream = await client.chat.completions.create(
+            model=settings.OPENAI_CHAT_MODEL,
+            messages=messages,
+            tools=AGENT_TOOLS,
+            tool_choice="auto",
+            parallel_tool_calls=True,
+            temperature=settings.AGENT_TEMPERATURE,
+            max_tokens=settings.AGENT_MAX_TOKENS,
+            stream=True,
+        )
+
+        content_piece = ""
+        tool_acc: dict[int, dict] = {}
+
+        async for chunk in stream:
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+            if delta.content:
+                content_piece += delta.content
+                yield {"type": "token", "data": delta.content}
+            if delta.tool_calls:
+                for tcd in delta.tool_calls:
+                    slot = tool_acc.setdefault(tcd.index, {"id": "", "name": "", "arguments": ""})
+                    if tcd.id:
+                        slot["id"] = tcd.id
+                    if tcd.function and tcd.function.name:
+                        slot["name"] += tcd.function.name
+                    if tcd.function and tcd.function.arguments:
+                        slot["arguments"] += tcd.function.arguments
+
+        # No tool calls (or depth exhausted) -> this was the final answer.
+        if not tool_acc or depth >= settings.AGENT_MAX_FUNCTION_DEPTH:
+            if tool_acc:
+                logger.warning("Max function call depth reached (%d) in stream", depth)
+            break
+
+        ordered = [tool_acc[i] for i in sorted(tool_acc)]
+        messages.append({
+            "role": "assistant",
+            "content": content_piece or None,
+            "tool_calls": [
+                {
+                    "id": t["id"],
+                    "type": "function",
+                    "function": {"name": t["name"], "arguments": t["arguments"]},
+                }
+                for t in ordered
+            ],
+        })
+
+        for t in ordered:
+            try:
+                arguments = json.loads(t["arguments"]) if t["arguments"] else {}
+            except json.JSONDecodeError:
+                arguments = {}
+            logger.info("Streaming function [depth=%d]: %s(%s)", depth, t["name"], json.dumps(arguments))
+            result = await executor.execute(t["name"], arguments)
+            function_call_count += 1
+            messages.append({
+                "role": "tool",
+                "tool_call_id": t["id"],
+                "name": t["name"],
+                "content": result,
+            })
+
+        depth += 1
+
+    processing_time = round((time.time() - start_time) * 1000, 1)
+    logger.info(
+        "Agent streamed message: %d function calls, %.1fms",
+        function_call_count,
+        processing_time,
+    )
+    yield {
+        "type": "done",
+        "data": {
+            "sources": _collect_sources(messages),
+            "function_calls_executed": function_call_count,
+            "processing_time_ms": processing_time,
+        },
+    }

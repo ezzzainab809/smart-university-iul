@@ -413,8 +413,9 @@ async def _request(messages: list[dict]):
     for attempt in range(settings.AGENT_MAX_RETRIES + 1):
         try:
             return await client.chat.completions.create(
-                model=settings.AGENT_MODEL, messages=messages,
+                model=settings.OPENAI_CHAT_MODEL, messages=messages,
                 tools=ADMIN_TOOLS, tool_choice="auto",
+                parallel_tool_calls=True,
                 temperature=settings.AGENT_TEMPERATURE,
                 max_tokens=settings.AGENT_MAX_TOKENS,
             )
@@ -477,4 +478,95 @@ async def process_admin_message(
         "response": response.choices[0].message.content or "",
         "tools_called": fn_count,
         "processing_time_ms": elapsed_ms,
+    }
+
+
+async def process_admin_message_stream(
+    db: AsyncSession, message: str, history: list[dict]
+):
+    """Streaming variant of process_admin_message.
+
+    Yields {"type": "token", "data": str} for incremental answer text and a
+    final {"type": "done", "data": {tools_called, processing_time_ms}}.
+    """
+    start = time.time()
+    today = date.today()
+    system = SYSTEM_PROMPT.format(
+        university=settings.UNIVERSITY_NAME,
+        date=f"{today.isoformat()} ({today.strftime('%A')})",
+    )
+
+    messages = [{"role": "system", "content": system}]
+    for m in history[-12:]:
+        messages.append({"role": m["role"], "content": m["content"]})
+    messages.append({"role": "user", "content": message})
+
+    fn_count = 0
+    depth = 0
+
+    while True:
+        stream = await client.chat.completions.create(
+            model=settings.OPENAI_CHAT_MODEL,
+            messages=messages,
+            tools=ADMIN_TOOLS,
+            tool_choice="auto",
+            parallel_tool_calls=True,
+            temperature=settings.AGENT_TEMPERATURE,
+            max_tokens=settings.AGENT_MAX_TOKENS,
+            stream=True,
+        )
+
+        content_piece = ""
+        tool_acc: dict[int, dict] = {}
+
+        async for chunk in stream:
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+            if delta.content:
+                content_piece += delta.content
+                yield {"type": "token", "data": delta.content}
+            if delta.tool_calls:
+                for tcd in delta.tool_calls:
+                    slot = tool_acc.setdefault(tcd.index, {"id": "", "name": "", "arguments": ""})
+                    if tcd.id:
+                        slot["id"] = tcd.id
+                    if tcd.function and tcd.function.name:
+                        slot["name"] += tcd.function.name
+                    if tcd.function and tcd.function.arguments:
+                        slot["arguments"] += tcd.function.arguments
+
+        if not tool_acc or depth >= settings.AGENT_MAX_FUNCTION_DEPTH:
+            break
+
+        ordered = [tool_acc[i] for i in sorted(tool_acc)]
+        messages.append({
+            "role": "assistant",
+            "content": content_piece or None,
+            "tool_calls": [
+                {
+                    "id": t["id"],
+                    "type": "function",
+                    "function": {"name": t["name"], "arguments": t["arguments"]},
+                }
+                for t in ordered
+            ],
+        })
+        for t in ordered:
+            try:
+                args = json.loads(t["arguments"]) if t["arguments"] else {}
+            except json.JSONDecodeError:
+                args = {}
+            result = await _execute_tool(db, t["name"], args)
+            fn_count += 1
+            messages.append({
+                "role": "tool", "tool_call_id": t["id"],
+                "name": t["name"], "content": result,
+            })
+        depth += 1
+
+    elapsed_ms = round((time.time() - start) * 1000, 1)
+    yield {
+        "type": "done",
+        "data": {"tools_called": fn_count, "processing_time_ms": elapsed_ms},
     }
