@@ -5,10 +5,14 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.sse import sse_response
 from app.database import get_db
-from app.dependencies import get_current_professor
+from app.dependencies import get_current_professor, get_current_user
 from app.models.enums import Grade, SemesterType, format_semester
 from app.models.professor import Professor
+from app.models.user import User
+from app.schemas.role_chat import RoleChatRequest, RoleChatResponse
+from app.services import role_agent_service
 from app.services.professor_service import (
     get_course_students,
     get_professor_courses,
@@ -19,6 +23,34 @@ from app.services.professor_service import (
 )
 
 router = APIRouter(prefix="/api/professors", tags=["Professors"])
+
+
+@router.post("/me/chat", response_model=RoleChatResponse)
+async def professor_chat(
+    data: RoleChatRequest,
+    _: Professor = Depends(get_current_professor),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Role-scoped AI assistant for the authenticated professor."""
+    result = await role_agent_service.process_role_message(
+        db, "professor", user, data.message, [m.model_dump() for m in data.history]
+    )
+    return RoleChatResponse(**result)
+
+
+@router.post("/me/chat/stream")
+async def professor_chat_stream(
+    data: RoleChatRequest,
+    _: Professor = Depends(get_current_professor),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Streaming (SSE) variant of the professor assistant."""
+    history = [m.model_dump() for m in data.history]
+    return sse_response(
+        role_agent_service.process_role_message_stream(db, "professor", user, data.message, history)
+    )
 
 
 @router.get("/me/profile")

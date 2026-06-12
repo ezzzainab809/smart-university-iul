@@ -3,10 +3,14 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.sse import sse_response
 from app.database import get_db
-from app.dependencies import get_current_department_head
+from app.dependencies import get_current_department_head, get_current_user
 from app.models.department_head import DepartmentHead
+from app.models.user import User
 from app.schemas.announcement import ScopedAnnouncementCreate
+from app.schemas.role_chat import RoleChatRequest, RoleChatResponse
+from app.services import role_agent_service
 from app.services.department_head_service import (
     create_department_announcement,
     get_department_courses,
@@ -17,6 +21,34 @@ from app.services.department_head_service import (
 )
 
 router = APIRouter(prefix="/api/department-heads", tags=["Department Heads"])
+
+
+@router.post("/me/chat", response_model=RoleChatResponse)
+async def department_head_chat(
+    data: RoleChatRequest,
+    _: DepartmentHead = Depends(get_current_department_head),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Role-scoped AI assistant for the authenticated department head."""
+    result = await role_agent_service.process_role_message(
+        db, "department_head", user, data.message, [m.model_dump() for m in data.history]
+    )
+    return RoleChatResponse(**result)
+
+
+@router.post("/me/chat/stream")
+async def department_head_chat_stream(
+    data: RoleChatRequest,
+    _: DepartmentHead = Depends(get_current_department_head),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Streaming (SSE) variant of the department head assistant."""
+    history = [m.model_dump() for m in data.history]
+    return sse_response(
+        role_agent_service.process_role_message_stream(db, "department_head", user, data.message, history)
+    )
 
 
 @router.get("/me/profile")
