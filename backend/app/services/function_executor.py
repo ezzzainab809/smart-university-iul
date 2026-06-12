@@ -14,6 +14,7 @@ from app.models.enums import Grade, SemesterType
 from app.models.professor import Professor
 from app.models.student import Student
 from app.services import (
+    curriculum_graph_service,
     dean_service,
     department_head_service,
     professor_service,
@@ -178,6 +179,18 @@ class FunctionExecutor:
             }
             for e in exams
         ]
+        return {"success": True, "data": data}
+
+    async def _get_available_courses(self, args: dict) -> dict:
+        """Curriculum-graph: courses the student is eligible to take right now."""
+        sid = self._require_student()
+        data = await curriculum_graph_service.get_available_courses(self.db, sid)
+        return {"success": True, "data": data}
+
+    async def _get_graduation_path(self, args: dict) -> dict:
+        """Curriculum-graph: prerequisite-aware minimum-semesters graduation forecast."""
+        sid = self._require_student()
+        data = await curriculum_graph_service.get_graduation_path(self.db, sid)
         return {"success": True, "data": data}
 
     # --- University Functions ---
@@ -564,6 +577,8 @@ class FunctionExecutor:
         "register_for_course": _register_for_course,
         "drop_course": _drop_course,
         "get_upcoming_exams": _get_upcoming_exams,
+        "get_available_courses": _get_available_courses,
+        "get_graduation_path": _get_graduation_path,
         # University functions
         "search_courses": _search_courses,
         "get_course_details": _get_course_details,

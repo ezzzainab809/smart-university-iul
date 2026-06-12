@@ -476,6 +476,32 @@ AGENT_TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_available_courses",
+            "description": "Curriculum knowledge graph: list the courses the authenticated student is ELIGIBLE to take right now — i.e. every prerequisite is already satisfied and they haven't taken it yet. Results are split into `available_in_degree_plan` (counts toward their degree) and `available_other`. Use this for 'what can I take next semester', 'what am I eligible for', 'which courses can I register for now'. This is different from check_prerequisites (which tests ONE named course) — this returns the whole eligible set.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_graduation_path",
+            "description": "Curriculum knowledge graph: a prerequisite-aware graduation forecast for the authenticated student. Returns remaining required courses, credits remaining, the MINIMUM number of semesters left (a prerequisite-respecting term-by-term schedule), and the critical path (the longest unavoidable chain of prerequisite courses). Use for 'when will I graduate', 'how many semesters do I have left', 'what's the fastest path to finish', 'plan my remaining courses'. Do NOT use get_degree_progress for these — that one only gives a flat percentage with no scheduling.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
     # --- Professor Functions (require professor authentication) ---
     {
         "type": "function",
