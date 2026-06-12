@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { Textarea } from '@/components/ui/textarea'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
-import { sendDeanChat, type DeanChatTurn } from '@/api/dean-chat'
+import { streamDeanChat, type DeanChatTurn } from '@/api/dean-chat'
+import { takeSentences } from '@/lib/sentences'
 import { useDeanProfile } from '@/hooks/queries/use_dean_queries'
 import {
   Send, PanelLeftOpen, Mic, MicOff, Volume2, VolumeX, Languages,
@@ -243,29 +244,47 @@ export default function DeanAssistantPage() {
       .filter((m) => m.id !== 'welcome')
       .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }))
 
-    let replyMsg: ChatMessage
+    const aiId = Date.now() + 1
+    let answer = ''
+    let voiceBuf = ''
+    let started = false
     try {
       const messageWithHint = language === 'en' ? text : `${langCfg.instruction}\n\n${text}`
-      const res = await sendDeanChat(messageWithHint, history)
-      replyMsg = { id: Date.now() + 1, role: 'assistant', content: res.response, created_at: new Date().toISOString() }
-      if (voiceMode) tts.speak(replyMsg.id, res.response, langCfg.speechLang)
+      await streamDeanChat(messageWithHint, history, {
+        onToken: (tok) => {
+          answer += tok
+          if (!started) { started = true; setIsTyping(false) }
+          setMessages([...withUser, { id: aiId, role: 'assistant', content: answer, created_at: new Date().toISOString() }])
+          if (voiceMode) {
+            voiceBuf += tok
+            const { ready, rest } = takeSentences(voiceBuf)
+            voiceBuf = rest
+            for (const s of ready) tts.enqueue(aiId, s, langCfg.speechLang)
+          }
+        },
+        onDone: () => {
+          if (voiceMode) {
+            const tail = voiceBuf.trim()
+            if (tail) tts.enqueue(aiId, tail, langCfg.speechLang)
+            tts.finishQueue(aiId)
+          }
+        },
+      })
     } catch (err) {
-      const anyErr = err as { response?: { data?: { detail?: unknown }, status?: number }, message?: string }
-      let detail = anyErr.message ?? 'unknown error'
-      const d = anyErr.response?.data?.detail
-      if (typeof d === 'string') detail = d
-      if (anyErr.response?.status) detail = `${anyErr.response.status}: ${detail}`
-      replyMsg = { id: Date.now() + 1, role: 'assistant', content: `⚠️ ${detail}`, created_at: new Date().toISOString() }
+      const anyErr = err as { message?: string }
+      const detail = anyErr?.message ?? 'unknown error'
+      if (!started) answer = `⚠️ ${detail}`
     } finally {
       setIsTyping(false)
     }
 
-    const full = [...withUser, replyMsg]
-    setMessages(full)
+    const replyMsg: ChatMessage = { id: aiId, role: 'assistant', content: answer, created_at: new Date().toISOString() }
+    const finalMsgs = [...withUser, replyMsg]
+    setMessages(finalMsgs)
     const id = activeId ?? `dean-${Date.now()}`
     if (!activeId) setActiveId(id)
     const title = sessions.find((s) => s.id === id)?.title ?? truncate(text)
-    persist(id, title, full)
+    persist(id, title, finalMsgs)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
