@@ -26,6 +26,11 @@ htmlcov/
 *.db
 *.sqlite3
 
+# ─── ML datasets (download separately; see backend/app/ml/train_oulad.py) ──
+backend/data/
+*.zip
+# Keep the trained model artifact tracked (backend/app/ml/artifacts/*.joblib)
+
 # ─── Environment / secrets ──────────────────────────────────────────
 # Keep .env.example tracked; ignore real env files everywhere.
 .env

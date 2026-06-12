@@ -502,6 +502,32 @@ AGENT_TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_competency_profile",
+            "description": "Student Competency Model: the authenticated student's skill fingerprint (top skills + per-domain proficiency derived from the grade-weighted skills of courses they passed), their recommended specialization track, and career alignment. Use for 'what am I good at', 'what are my strengths', 'which specialization/track fits me', 'what should I focus on', 'what career suits me'.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_at_risk_assessment",
+            "description": "Student Competency Model: an explainable academic-risk assessment for the authenticated student (risk level + the specific factors behind it: GPA, failed/withdrawn courses, GPA trend), plus graduation readiness (on-track vs behind). Use for 'am I at risk', 'how am I doing', 'am I on track to graduate', 'is my GPA trending down'. Always relay the explanatory factors, not just the level.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
     # --- Professor Functions (require professor authentication) ---
     {
         "type": "function",

@@ -14,6 +14,8 @@ from app.models.enums import Grade, SemesterType
 from app.models.professor import Professor
 from app.models.student import Student
 from app.services import (
+    competency_predictor,
+    competency_service,
     curriculum_graph_service,
     dean_service,
     department_head_service,
@@ -192,6 +194,29 @@ class FunctionExecutor:
         sid = self._require_student()
         data = await curriculum_graph_service.get_graduation_path(self.db, sid)
         return {"success": True, "data": data}
+
+    async def _get_competency_profile(self, args: dict) -> dict:
+        """Competency model: skill fingerprint + specialization/career recommendation."""
+        sid = self._require_student()
+        fp = await competency_service.get_skill_fingerprint(self.db, sid)
+        rec = await competency_service.get_recommendation(self.db, sid)
+        return {
+            "success": True,
+            "data": {
+                "top_skills": fp["top_skills"],
+                "domains": fp["domains"],
+                "recommended_specialization": rec["recommended_specialization"],
+                "specializations": rec["specializations"],
+                "career_alignment": rec["career_alignment"],
+            },
+        }
+
+    async def _get_at_risk_assessment(self, args: dict) -> dict:
+        """Competency model: explainable at-risk assessment + graduation readiness."""
+        sid = self._require_student()
+        risk = await competency_predictor.predict_at_risk(self.db, sid)
+        readiness = await competency_predictor.graduation_readiness(self.db, sid)
+        return {"success": True, "data": {"risk": risk, "graduation_readiness": readiness}}
 
     # --- University Functions ---
 
@@ -579,6 +604,8 @@ class FunctionExecutor:
         "get_upcoming_exams": _get_upcoming_exams,
         "get_available_courses": _get_available_courses,
         "get_graduation_path": _get_graduation_path,
+        "get_competency_profile": _get_competency_profile,
+        "get_at_risk_assessment": _get_at_risk_assessment,
         # University functions
         "search_courses": _search_courses,
         "get_course_details": _get_course_details,

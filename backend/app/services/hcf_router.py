@@ -72,6 +72,8 @@ _PERSONAL_TOOLS = {
     "check_prerequisites",
     "get_available_courses",
     "get_graduation_path",
+    "get_competency_profile",
+    "get_at_risk_assessment",
 }
 _ACTION_TOOLS = {"register_for_course", "drop_course"}
 _PUBLIC_TOOLS = {
@@ -96,10 +98,12 @@ INTENT_TOOLSETS: dict[Intent, set[str]] = {
         "get_student_schedule", "get_enrolled_courses", "get_financial_summary",
         "get_upcoming_exams", "check_prerequisites",
         "get_available_courses", "get_graduation_path",
+        "get_competency_profile", "get_at_risk_assessment",
     },
     Intent.PLANNING: {
         "get_available_courses", "get_graduation_path", "get_degree_progress",
         "check_prerequisites", "search_courses", "get_course_details",
+        "get_competency_profile", "get_at_risk_assessment",
     },
     Intent.ACTION: {
         "register_for_course", "drop_course", "check_prerequisites",
@@ -146,18 +150,27 @@ _LEXICAL: dict[Intent, list[tuple[str, float]]] = {
         (r"\b(eligible|available)\s+(courses|classes)\b", 1.8),
         (r"\bwhen\s+(will|can|do)\s+i\s+graduat", 2.0),
         (r"\b(graduat\w*|finish)\b.*\b(path|plan|when|how\s+long|semesters?)\b", 1.6),
-        (r"\bwhat\s+should\s+i\s+(take|register)\b", 1.6),
+        (r"\bwhat\s+should\s+i\s+(take|register|focus|specializ\w*)\b", 1.6),
+        (r"\b(specializ\w*|specialis\w*)\b", 1.8),
+        (r"\bwhich\s+(track|specialization|field|area)\b", 1.8),
+        (r"\b(best[\s-]?fit|career\s+(path|fit|align))\b", 1.4),
         (r"\b(remaining|left)\s+(courses|credits|semesters)\b", 1.4),
         (r"\bnext\s+semester\b.*\b(take|courses?|register)\b", 1.2),
         (r"معدل\s*التخرج|متى\s*اتخرج|شو\s*بقدر\s*اخذ", 1.6),
     ],
     Intent.PERSONAL_ACADEMIC: [
-        (r"\bmy\s+(gpa|grade|grades|schedule|courses|exams?|balance|tuition|progress|profile|transcript)\b", 2.0),
+        (r"\bmy\s+(gpa|grade|grades|schedule|courses|exams?|balance|tuition|progress|profile|transcript|strengths?|weakness\w*|skills?|competenc\w*)\b", 2.0),
         (r"\bwhat('?s| is)\s+my\b", 1.6),
         (r"\bam\s+i\s+(enrolled|registered|on\s+probation)\b", 1.4),
+        (r"\b(am\s+i|i'?m)\s+(at\s+risk|on\s+track|failing|doing)\b", 2.0),
+        (r"\bat\s+risk\b", 1.6),
+        (r"\bon\s+track\b", 1.4),
+        (r"\bhow\s+am\s+i\s+doing\b", 1.6),
+        (r"\bwhat\s+am\s+i\s+good\s+at\b", 2.0),
+        (r"\bgood\s+at\b", 1.2),
         (r"\bhave\s+i\s+(taken|completed|passed|done)\b", 1.4),
         (r"\b(do|did)\s+i\s+(pass|fail)\b", 1.2),
-        (r"معدلي|جدولي|علاماتي|رصيدي|موادي", 1.8),
+        (r"معدلي|جدولي|علاماتي|رصيدي|موادي|نقاط\s*قوتي", 1.8),
     ],
     Intent.CAMPUS_NAVIGATION: [
         (r"\bwhere('?s| is| are)\b", 1.8),

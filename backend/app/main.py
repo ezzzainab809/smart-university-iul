@@ -16,6 +16,7 @@ from app.routers import (
     auth,
     campus_locations,
     chat,
+    competency,
     courses,
     curriculum,
     department_heads,
@@ -74,6 +75,7 @@ app.include_router(announcements.router)
 app.include_router(auth.router)
 app.include_router(campus_locations.router)
 app.include_router(chat.router)
+app.include_router(competency.router)
 app.include_router(courses.router)
 app.include_router(curriculum.router)
 app.include_router(department_heads.router)
