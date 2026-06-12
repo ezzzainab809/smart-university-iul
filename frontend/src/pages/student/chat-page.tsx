@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { Textarea } from '@/components/ui/textarea'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
-import { useChatSessions, useSendMessage, useDeleteSession } from '@/hooks/queries/use-chat-queries'
+import { useChatSessions, useDeleteSession } from '@/hooks/queries/use-chat-queries'
 import { useProfile } from '@/hooks/queries/use-student-queries'
 import * as chatApi from '@/api/chat'
 import {
@@ -13,6 +13,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { ChatMessage } from '@/types'
 import { useTts, type TtsState } from '@/lib/use-tts'
+import { takeSentences } from '@/lib/sentences'
 
 // ─── Palette (shared IUL navy/gold theme, matching the other portals) ────────
 const C = {
@@ -161,7 +162,6 @@ const WELCOME: ChatMessage = {
 export default function ChatPage() {
   const { data: apiSessions = [] } = useChatSessions()
   const { data: profile } = useProfile()
-  const sendMutation = useSendMessage()
   const deleteMutation = useDeleteSession()
   const tts = useTts()
 
@@ -257,30 +257,55 @@ export default function ChatPage() {
     setMessages((prev) => [...prev.filter((m) => m.id !== 'welcome'), userMsg])
     setIsTyping(true)
 
+    const aiId = Date.now() + 1
+    let full = ''
+    let voiceBuf = ''
+    let started = false
     try {
       const messageWithHint = language === 'en' ? text : `${langCfg.instruction}\n\n${text}`
-      const data = await sendMutation.mutateAsync({ message: messageWithHint, sessionId: activeSessionId })
-      if (!activeSessionId && data.session_id) {
-        setActiveSessionId(data.session_id)
-        setTitle(data.session_id, truncate(text))
-      }
-      const aiMsg: ChatMessage = { id: Date.now() + 1, role: 'assistant', content: data.response, created_at: new Date().toISOString() }
-      setMessages((prev) => [...prev, aiMsg])
-      if (voiceMode) tts.speak(aiMsg.id, data.response, langCfg.speechLang)
+      await chatApi.streamMessage(messageWithHint, activeSessionId, {
+        onMeta: (sid) => {
+          if (!activeSessionId && sid) {
+            setActiveSessionId(sid)
+            setTitle(sid, truncate(text))
+          }
+        },
+        onToken: (tok) => {
+          full += tok
+          if (!started) {
+            // First token: replace the typing indicator with the live bubble.
+            started = true
+            setIsTyping(false)
+            setMessages((prev) => [...prev, { id: aiId, role: 'assistant', content: full, created_at: new Date().toISOString() }])
+          } else {
+            setMessages((prev) => prev.map((m) => (m.id === aiId ? { ...m, content: full } : m)))
+          }
+          if (voiceMode) {
+            voiceBuf += tok
+            const { ready, rest } = takeSentences(voiceBuf)
+            voiceBuf = rest
+            for (const s of ready) tts.enqueue(aiId, s, langCfg.speechLang)
+          }
+        },
+        onDone: () => {
+          if (voiceMode) {
+            const tail = voiceBuf.trim()
+            if (tail) tts.enqueue(aiId, tail, langCfg.speechLang)
+            tts.finishQueue(aiId)
+          }
+        },
+      })
     } catch (err) {
-      let detail = 'unknown error'
-      if (err && typeof err === 'object') {
-        const anyErr = err as { response?: { data?: { detail?: unknown }, status?: number }, message?: string }
-        const d = anyErr.response?.data?.detail
-        if (typeof d === 'string') detail = d
-        else if (Array.isArray(d)) detail = d.map((x: unknown) => (x as { msg?: string })?.msg ?? JSON.stringify(x)).join('; ')
-        else if (anyErr.message) detail = anyErr.message
-        if (anyErr.response?.status) detail = `${anyErr.response.status}: ${detail}`
+      const anyErr = err as { message?: string }
+      const detail = anyErr?.message ?? 'unknown error'
+      console.error('[chat] stream failed:', err)
+      if (started) {
+        setMessages((prev) => prev.map((m) => (m.id === aiId ? { ...m, content: full } : m)))
+      } else {
+        setMessages((prev) => [...prev, {
+          id: aiId, role: 'assistant' as const, content: `⚠️ Error: ${detail}`, created_at: new Date().toISOString(),
+        }])
       }
-      console.error('[chat] send failed:', err)
-      setMessages((prev) => [...prev, {
-        id: Date.now() + 1, role: 'assistant' as const, content: `⚠️ Error: ${detail}`, created_at: new Date().toISOString(),
-      }])
     } finally {
       setIsTyping(false)
     }

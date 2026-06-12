@@ -1,4 +1,5 @@
 import client from './client'
+import { postSSE, type SSEEvent } from '@/lib/sse'
 
 export interface AdminChatMessage {
   role: 'user' | 'assistant'
@@ -20,6 +21,28 @@ export const sendAdminChat = async (
     history,
   })
   return data
+}
+
+export interface AdminChatStreamHandlers {
+  onToken: (token: string) => void
+  onDone?: (data: { tools_called?: number; processing_time_ms?: number }) => void
+}
+
+/** Stream an admin chat reply token-by-token over SSE. */
+export const streamAdminChat = async (
+  message: string,
+  history: AdminChatMessage[],
+  handlers: AdminChatStreamHandlers,
+  signal?: AbortSignal,
+): Promise<void> => {
+  await postSSE(
+    '/api/admin/chat/stream',
+    { message, history },
+    (ev: SSEEvent) => {
+      if (ev.type === 'token') handlers.onToken(ev.data)
+      else if (ev.type === 'done') handlers.onDone?.(ev.data as { tools_called?: number; processing_time_ms?: number })
+    },
+  )
 }
 
 export interface AdminVoiceResponse {
