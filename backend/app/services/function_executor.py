@@ -5,6 +5,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.config import settings
 from app.models.course import Course
 from app.models.department import Department
 from app.models.department_head import DepartmentHead
@@ -397,11 +398,12 @@ class FunctionExecutor:
         results = await rag_service.similarity_search(
             self.db, args["query"], scope
         )
-        # Threshold tuned for cross-lingual retrieval: English queries against
-        # Arabic-source chunks can score as low as 0.20–0.35 for valid
-        # concept matches. The agent's grounding rule + the language rule
-        # prevent hallucination from any noisy chunks that slip through.
-        relevant = [r for r in results if r["score"] > 0.2]
+        # Drop chunks below the configured minimum relevance score before
+        # passing them to generation. The floor (settings.RAG_MIN_SCORE) is
+        # tuned low for cross-lingual retrieval; the agent's grounding rule +
+        # language rule prevent hallucination from any noisy chunks that slip
+        # through.
+        relevant = [r for r in results if r["score"] > settings.RAG_MIN_SCORE]
         if not relevant:
             return {
                 "success": True,

@@ -347,6 +347,7 @@ async def _tool_search_knowledge_base(db: AsyncSession, query=None, top_k=5, **_
     # and the agent can see every RAG chunk regardless of targeting.
     admin_scope = university_service.AnnouncementScope(role="admin", user_id=0)
     results = await rag_service.similarity_search(db, query, admin_scope, top_k)
+    results = [r for r in results if r["score"] > settings.RAG_MIN_SCORE]
     if not results:
         return {"found": False, "query": query, "results": []}
     return {

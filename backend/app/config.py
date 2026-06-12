@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     RAG_CHUNK_SIZE: int = 512
     RAG_CHUNK_OVERLAP: int = 50
     RAG_TOP_K: int = 5
+    # Minimum cosine-similarity score for a chunk to be passed to generation.
+    # Tuned low for cross-lingual retrieval (English queries vs Arabic-source
+    # chunks can score 0.20-0.35 for valid concept matches).
+    RAG_MIN_SCORE: float = 0.2
 
     # Agent
     AGENT_MODEL: str = "gpt-4o-mini"
