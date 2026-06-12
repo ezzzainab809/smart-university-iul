@@ -24,6 +24,7 @@ from app.routers import (
     exams,
     faqs,
     financial,
+    hcf,
     professors,
     rag,
     schedules,
@@ -81,6 +82,7 @@ app.include_router(deans.router)
 app.include_router(exams.router)
 app.include_router(faqs.router)
 app.include_router(financial.router)
+app.include_router(hcf.router)
 app.include_router(professors.router)
 app.include_router(rag.router)
 app.include_router(schedules.router)

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent_config import AGENT_TOOLS, SYSTEM_INSTRUCTIONS
 from app.config import settings
+from app.services import hcf_router
 from app.services.function_executor import FunctionExecutor
 
 logger = logging.getLogger(__name__)
@@ -70,15 +71,22 @@ async def process_message(
 
     messages = _build_messages(message, conversation_history, student_id)
 
+    # HCF Layer 3 — route before the expensive call: pick the intent, the active
+    # tool subset, and the data scope. The hint nudges the model; the tool subset
+    # constrains what it can call.
+    decision = await hcf_router.route(message, authenticated=student_id is not None)
+    messages.insert(1, {"role": "system", "content": decision.routing_hint})
+    tools = decision.tools()
+
     # Create function executor
     executor = FunctionExecutor(db, student_id)
 
     # Initial API call
-    response = await _make_api_request(messages)
+    response = await _make_api_request(messages, tools)
 
     # Handle tool calls recursively
     response, function_call_count = await _handle_tool_calls(
-        response, messages, executor, depth=0
+        response, messages, executor, depth=0, tools=tools
     )
 
     # Extract final message
@@ -89,7 +97,8 @@ async def process_message(
 
     processing_time = round((time.time() - start_time) * 1000, 1)
     logger.info(
-        "Agent processed message: %d function calls, %.1fms",
+        "Agent processed message: intent=%s, %d function calls, %.1fms",
+        decision.intent.value,
         function_call_count,
         processing_time,
     )
@@ -99,7 +108,26 @@ async def process_message(
         "sources": sources,
         "function_calls_executed": function_call_count,
         "processing_time_ms": processing_time,
+        "hcf_routing": decision.summary(),
     }
+
+
+def _completion_kwargs(messages: list[dict], tools: list | None, stream: bool) -> dict:
+    """Assemble create() kwargs. When ``tools`` is empty (e.g. an HCF smalltalk
+    route), the tool params are omitted entirely so the model answers directly."""
+    kwargs: dict = {
+        "model": settings.OPENAI_CHAT_MODEL,
+        "messages": messages,
+        "temperature": settings.AGENT_TEMPERATURE,
+        "max_tokens": settings.AGENT_MAX_TOKENS,
+    }
+    if tools:
+        kwargs["tools"] = tools
+        kwargs["tool_choice"] = "auto"
+        kwargs["parallel_tool_calls"] = True
+    if stream:
+        kwargs["stream"] = True
+    return kwargs
 
 
 async def _make_api_request(messages: list[dict], tools: list | None = None):
@@ -109,13 +137,7 @@ async def _make_api_request(messages: list[dict], tools: list | None = None):
     for attempt in range(settings.AGENT_MAX_RETRIES + 1):
         try:
             response = await client.chat.completions.create(
-                model=settings.OPENAI_CHAT_MODEL,
-                messages=messages,
-                tools=tools,
-                tool_choice="auto",
-                parallel_tool_calls=True,
-                temperature=settings.AGENT_TEMPERATURE,
-                max_tokens=settings.AGENT_MAX_TOKENS,
+                **_completion_kwargs(messages, tools, stream=False)
             )
 
             # Log token usage
@@ -153,6 +175,7 @@ async def _handle_tool_calls(
     messages: list[dict],
     executor: FunctionExecutor,
     depth: int,
+    tools: list | None = None,
 ) -> tuple:
     function_call_count = 0
 
@@ -202,8 +225,8 @@ async def _handle_tool_calls(
                 "content": result,
             })
 
-        # Call API again with updated messages
-        response = await _make_api_request(messages)
+        # Call API again with updated messages (same routed tool subset)
+        response = await _make_api_request(messages, tools)
         depth += 1
 
     if depth >= settings.AGENT_MAX_FUNCTION_DEPTH and response.choices[0].message.tool_calls:
@@ -235,18 +258,17 @@ async def process_message_stream(
     depth = 0
 
     messages = _build_messages(message, conversation_history, student_id)
+
+    # HCF Layer 3 — route before streaming (see process_message for rationale).
+    decision = await hcf_router.route(message, authenticated=student_id is not None)
+    messages.insert(1, {"role": "system", "content": decision.routing_hint})
+    tools = decision.tools()
+
     executor = FunctionExecutor(db, student_id)
 
     while True:
         stream = await client.chat.completions.create(
-            model=settings.OPENAI_CHAT_MODEL,
-            messages=messages,
-            tools=AGENT_TOOLS,
-            tool_choice="auto",
-            parallel_tool_calls=True,
-            temperature=settings.AGENT_TEMPERATURE,
-            max_tokens=settings.AGENT_MAX_TOKENS,
-            stream=True,
+            **_completion_kwargs(messages, tools, stream=True)
         )
 
         content_piece = ""
@@ -308,7 +330,8 @@ async def process_message_stream(
 
     processing_time = round((time.time() - start_time) * 1000, 1)
     logger.info(
-        "Agent streamed message: %d function calls, %.1fms",
+        "Agent streamed message: intent=%s, %d function calls, %.1fms",
+        decision.intent.value,
         function_call_count,
         processing_time,
     )
@@ -318,5 +341,6 @@ async def process_message_stream(
             "sources": _collect_sources(messages),
             "function_calls_executed": function_call_count,
             "processing_time_ms": processing_time,
+            "hcf_routing": decision.summary(),
         },
     }

@@ -43,6 +43,14 @@ class Settings(BaseSettings):
     AGENT_MAX_RETRIES: int = 3
     UNIVERSITY_NAME: str = "Islamic University of Lebanon"
 
+    # HCF — Hybrid Context Fusion, Layer 3 (intent/role-aware routing)
+    HCF_ROUTER_ENABLED: bool = True
+    # Use the embedding nearest-centroid tier when lexical rules are inconclusive.
+    HCF_ROUTER_USE_EMBEDDINGS: bool = True
+    # Below this confidence the router widens to the full in-scope toolset
+    # instead of a tight intent subset (misclassification safety net).
+    HCF_ROUTER_CONFIDENCE_FLOOR: float = 0.45
+
     # Voice
     WHISPER_MODEL: str = "whisper-1"
     TTS_MODEL: str = "tts-1"
