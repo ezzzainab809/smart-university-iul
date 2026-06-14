@@ -5,6 +5,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import chat_rate_limit
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.student import Student
@@ -12,7 +13,7 @@ from app.models.user import User
 from app.schemas.chat import ChatRequest, ChatResponse, ConversationRead, SessionRead
 from app.services import chat_service, conversation_service
 
-router = APIRouter(prefix="/api/chat", tags=["Chat"])
+router = APIRouter(prefix="/api/chat", tags=["Chat"], dependencies=[Depends(chat_rate_limit)])
 
 # Headers that keep Server-Sent Events flowing through proxies without buffering.
 _SSE_HEADERS = {

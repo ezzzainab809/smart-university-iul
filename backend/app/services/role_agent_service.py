@@ -25,14 +25,17 @@ from openai import APIError, AsyncOpenAI, RateLimitError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.models.enums import SemesterType
+from app.models.enums import Grade, SemesterType
 from app.models.user import User
 from app.services import (
+    content_guard,
     dean_service,
     department_head_service,
+    permission_firewall,
     professor_service,
     rag_service,
 )
+from app.services.permission_firewall import FirewallDenied, PermissionContext
 from app.services.university_service import AnnouncementScope
 
 logger = logging.getLogger(__name__)
@@ -194,6 +197,30 @@ _PROFESSOR_TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "update_student_grade",
+            "description": (
+                "WRITE ACTION. Record/update a grade for an enrollment in one of YOUR courses. "
+                "Get enrollment_id from get_course_roster. Only call after the professor explicitly "
+                "confirms the student, course, and grade. The system blocks grading any enrollment "
+                "outside your own courses."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "enrollment_id": {"type": "integer", "description": "Enrollment id from the roster"},
+                    "grade": {
+                        "type": "string",
+                        "enum": ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F", "I", "W"],
+                        "description": "Letter grade to assign",
+                    },
+                },
+                "required": ["enrollment_id", "grade"],
+            },
+        },
+    },
 ]
 
 _DEAN_TOOLS = [
@@ -220,6 +247,44 @@ _DEAN_TOOLS = [
             "name": "get_faculty_department_heads",
             "description": "List the department heads in the dean's faculty with their department and term info.",
             "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "assign_department_head",
+            "description": (
+                "WRITE ACTION. Assign a department head to a department in YOUR faculty. Get ids from "
+                "get_faculty_departments / get_faculty_department_heads. Only call after the dean confirms. "
+                "The system blocks assigning to a department outside your faculty."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "department_id": {"type": "integer", "description": "Target department id (in your faculty)"},
+                    "dept_head_id": {"type": "integer", "description": "Department-head id to assign"},
+                },
+                "required": ["department_id", "dept_head_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "create_faculty_announcement",
+            "description": (
+                "WRITE ACTION. Post a faculty-wide announcement to YOUR faculty. Only call after the dean "
+                "confirms the title and content. The announcement is always scoped to your own faculty."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "content": {"type": "string"},
+                    "priority": {"type": "string", "enum": ["low", "normal", "high", "urgent"]},
+                },
+                "required": ["title", "content"],
+            },
         },
     },
 ]
@@ -258,6 +323,25 @@ _HOD_TOOLS = [
             "parameters": {"type": "object", "properties": {}},
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "create_department_announcement",
+            "description": (
+                "WRITE ACTION. Post an announcement to YOUR department. Only call after the department head "
+                "confirms the title and content. The announcement is always scoped to your own department."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "content": {"type": "string"},
+                    "priority": {"type": "string", "enum": ["low", "normal", "high", "urgent"]},
+                },
+                "required": ["title", "content"],
+            },
+        },
+    },
 ]
 
 TOOLS_BY_ROLE = {
@@ -290,8 +374,14 @@ The current date is {today.isoformat()} ({today.strftime('%A')}).
 {_ROLE_CAPABILITIES[role]}
 
 Use search_knowledge_base for policy/procedure/handbook questions where the answer lives in
-documents rather than the database. You have READ-ONLY tools — you cannot create, update, or
-delete anything; if asked to perform a write action, tell the user to use the relevant portal page.
+documents rather than the database.
+
+You have a few WRITE ACTIONS (tools whose description starts with "WRITE ACTION"). Before calling
+any of them, summarize exactly what will change (who/what/which value) and get the user's explicit
+confirmation ("yes, do it"). Never call a write tool speculatively or on a vague request. After a
+successful write, state plainly what was done. Every action is scope-enforced by the system: you
+can only affect your own students/department/faculty — if a tool comes back "Permission denied",
+tell the user it is outside your authority and do not retry.
 
 IMPORTANT: Dates in documents use DD/MM/YYYY format (European/Lebanese standard); "13/06/2026"
 means June 13, 2026.
@@ -371,6 +461,12 @@ async def _run_tool(ctx: RoleContext, name: str, args: dict) -> dict:
             year = int(args.get("year") or date.today().year)
             schedule = await professor_service.get_professor_schedule(db, ctx.professor_id, term, year)
             return {"term": term.value, "year": year, "schedule": schedule}
+        if name == "update_student_grade":
+            # enrollment ownership already verified by the firewall binder.
+            enr = await professor_service.update_student_grade(
+                db, int(args["enrollment_id"]), Grade(args["grade"])
+            )
+            return {"updated": True, "enrollment_id": enr.id, "grade": enr.grade, "status": enr.status}
 
     elif ctx.role == "dean":
         if name == "get_faculty_statistics":
@@ -379,6 +475,17 @@ async def _run_tool(ctx: RoleContext, name: str, args: dict) -> dict:
             return {"departments": await dean_service.get_faculty_departments(db, ctx.faculty_id)}
         if name == "get_faculty_department_heads":
             return {"department_heads": await dean_service.get_faculty_department_heads(db, ctx.faculty_id)}
+        if name == "assign_department_head":
+            # department-in-faculty already verified by the firewall binder.
+            res = await dean_service.assign_department_head(
+                db, int(args["department_id"]), int(args["dept_head_id"])
+            )
+            return {"assigned": True, **res}
+        if name == "create_faculty_announcement":
+            res = await dean_service.create_faculty_announcement(
+                db, ctx.faculty_id, args["title"], args["content"], args.get("priority", "normal")
+            )
+            return {"created": True, **res}
 
     elif ctx.role == "department_head":
         if name == "get_department_statistics":
@@ -389,14 +496,36 @@ async def _run_tool(ctx: RoleContext, name: str, args: dict) -> dict:
             return {"courses": await department_head_service.get_department_courses(db, ctx.department_id)}
         if name == "get_department_students":
             return {"students": await department_head_service.get_department_students(db, ctx.department_id)}
+        if name == "create_department_announcement":
+            res = await department_head_service.create_department_announcement(
+                db, ctx.department_id, args["title"], args["content"], args.get("priority", "normal")
+            )
+            return {"created": True, **res}
 
     return {"error": f"Unknown tool '{name}' for role '{ctx.role}'."}
 
 
+def _perm_ctx(ctx: RoleContext) -> PermissionContext:
+    """Caller identity for the firewall, derived entirely from the resolved
+    server-side profile — never from model output."""
+    return PermissionContext(
+        role=ctx.role,
+        user_id=ctx.scope.user_id,
+        professor_id=ctx.professor_id,
+        department_id=ctx.department_id,
+        faculty_id=ctx.faculty_id,
+    )
+
+
 async def _execute_tool(ctx: RoleContext, name: str, args: dict) -> str:
     try:
-        result = await _run_tool(ctx, name, args)
+        # Permission Firewall (#3): authorize + scope-bind BEFORE the tool runs.
+        safe_args = await permission_firewall.enforce(_perm_ctx(ctx), ctx.db, name, args)
+        result = await _run_tool(ctx, name, safe_args)
         return json.dumps(result, default=str)
+    except FirewallDenied as e:
+        logger.warning("firewall blocked role=%s tool=%s: %s", ctx.role, name, e.reason)
+        return json.dumps({"blocked": True, "error": f"Permission denied: {e.reason}"})
     except Exception as e:  # surface to the model so it can adapt
         logger.exception("role tool %s failed", name)
         return json.dumps({"error": str(e)})
@@ -428,6 +557,9 @@ async def _request(messages: list[dict], tools: list, stream: bool = False):
 
 def _build_messages(role: str, message: str, history: list[dict]) -> list[dict]:
     messages = [{"role": "system", "content": _system_prompt(role)}]
+    flagged, _ = content_guard.harden_user_message(message)
+    if flagged:
+        messages.append({"role": "system", "content": content_guard.INJECTION_GUARD_NOTE})
     for m in history[-12:]:
         messages.append({"role": m["role"], "content": m["content"]})
     messages.append({"role": "user", "content": message})

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent_config import AGENT_TOOLS, SYSTEM_INSTRUCTIONS
 from app.config import settings
-from app.services import hcf_router
+from app.services import content_guard, hcf_router
 from app.services.function_executor import FunctionExecutor
 
 logger = logging.getLogger(__name__)
@@ -35,6 +35,12 @@ def _build_messages(
     history_slice = conversation_history[-max_history:] if len(conversation_history) > max_history else conversation_history
 
     messages = [{"role": "system", "content": system_prompt}]
+    # Prompt-injection hardening (#3): if the user message looks like an
+    # injection attempt, instruct the model to treat it as data. The firewall
+    # is the real enforcement; this is defense-in-depth on the retrieval path.
+    flagged, _ = content_guard.harden_user_message(message)
+    if flagged:
+        messages.append({"role": "system", "content": content_guard.INJECTION_GUARD_NOTE})
     for msg in history_slice:
         messages.append({"role": msg["role"], "content": msg["content"]})
     messages.append({"role": "user", "content": message})

@@ -68,3 +68,21 @@ async def cache_delete(key: str) -> None:
         await redis_client.delete(key)
     except _CACHE_ERRORS as e:
         logger.warning("Redis cache_delete failed for %r (skipping): %s", key, e)
+
+
+async def rate_limit_hit(key: str, limit: int, window_seconds: int) -> tuple[bool, int]:
+    """Fixed-window rate limiter. Returns ``(allowed, current_count)``.
+
+    Fails OPEN (allows the request) if Redis is unreachable — availability over
+    strictness, matching the cache helpers. Used by the chat endpoints to cap
+    abuse of the expensive LLM path (supporting layer of the Permission Firewall, #3)."""
+    if not redis_client:
+        return True, 0
+    try:
+        current = await redis_client.incr(key)
+        if current == 1:
+            await redis_client.expire(key, window_seconds)
+        return current <= limit, current
+    except _CACHE_ERRORS as e:
+        logger.warning("Redis rate_limit_hit failed for %r (allowing): %s", key, e)
+        return True, 0

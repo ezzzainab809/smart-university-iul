@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import chat_rate_limit
 from app.core.sse import sse_response
 from app.database import get_db
 from app.dependencies import get_current_department_head, get_current_user
@@ -23,7 +24,7 @@ from app.services.department_head_service import (
 router = APIRouter(prefix="/api/department-heads", tags=["Department Heads"])
 
 
-@router.post("/me/chat", response_model=RoleChatResponse)
+@router.post("/me/chat", response_model=RoleChatResponse, dependencies=[Depends(chat_rate_limit)])
 async def department_head_chat(
     data: RoleChatRequest,
     _: DepartmentHead = Depends(get_current_department_head),
@@ -37,7 +38,7 @@ async def department_head_chat(
     return RoleChatResponse(**result)
 
 
-@router.post("/me/chat/stream")
+@router.post("/me/chat/stream", dependencies=[Depends(chat_rate_limit)])
 async def department_head_chat_stream(
     data: RoleChatRequest,
     _: DepartmentHead = Depends(get_current_department_head),

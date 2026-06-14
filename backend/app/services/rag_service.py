@@ -192,7 +192,7 @@ async def similarity_search(
     )
 
     rows = result.fetchall()
-    return [
+    results = [
         {
             "content": row[0],
             "source": row[1],
@@ -201,6 +201,12 @@ async def similarity_search(
         }
         for row in rows
     ]
+
+    # CVTS (#3): drop poisoned / untrusted chunks before they reach generation.
+    from app.services.content_guard import apply_cvts
+
+    kept, _dropped = apply_cvts(results, settings.RAG_MIN_TRUST_TIER)
+    return kept
 
 
 

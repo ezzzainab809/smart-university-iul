@@ -91,7 +91,7 @@ async def update_student_grade(
     result = await db.execute(
         select(StudentEnrollment).where(StudentEnrollment.id == enrollment_id)
     )
-    enrollment = result.scalar_one_or_none()
+    enrollment = result.unique().scalar_one_or_none()
     if not enrollment:
         raise NotFoundError("Enrollment not found")
 

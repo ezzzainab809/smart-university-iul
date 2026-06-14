@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     # Tuned low for cross-lingual retrieval (English queries vs Arabic-source
     # chunks can score 0.20-0.35 for valid concept matches).
     RAG_MIN_SCORE: float = 0.2
+    # CVTS (content trust scoring): minimum trust tier a retrieved chunk must
+    # have to reach generation. 1 blocks tier-0 (poisoned content / unverified
+    # sources); raise to 2+ to require staff-reviewed or official sources only.
+    RAG_MIN_TRUST_TIER: int = 1
 
     # Agent
     # The chat/agent model is OPENAI_CHAT_MODEL (set via .env, default below).
@@ -42,6 +46,10 @@ class Settings(BaseSettings):
     AGENT_MAX_FUNCTION_DEPTH: int = 5
     AGENT_MAX_RETRIES: int = 3
     UNIVERSITY_NAME: str = "Islamic University of Lebanon"
+
+    # Rate limiting (Permission Firewall #3 — caps abuse of the LLM chat path)
+    RATE_LIMIT_CHAT: int = 20            # messages per window, per user/IP
+    RATE_LIMIT_WINDOW_SECONDS: int = 60
 
     # HCF — Hybrid Context Fusion, Layer 3 (intent/role-aware routing)
     HCF_ROUTER_ENABLED: bool = True

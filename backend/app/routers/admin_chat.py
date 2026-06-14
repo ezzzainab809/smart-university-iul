@@ -6,6 +6,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import chat_rate_limit
 from app.database import get_db
 from app.dependencies import require_admin
 from app.services import voice_service
@@ -21,7 +22,7 @@ _SSE_HEADERS = {
 }
 
 router = APIRouter(prefix="/api/admin/chat", tags=["Admin Chat"],
-                   dependencies=[Depends(require_admin)])
+                   dependencies=[Depends(require_admin), Depends(chat_rate_limit)])
 
 
 class AdminChatMessage(BaseModel):

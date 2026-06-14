@@ -13,11 +13,13 @@ from app.models.dean import Dean
 from app.models.enums import Grade, SemesterType
 from app.models.professor import Professor
 from app.models.student import Student
+from app.services.permission_firewall import FirewallDenied, PermissionContext
 from app.services import (
     competency_predictor,
     competency_service,
     curriculum_graph_service,
     dean_service,
+    permission_firewall,
     department_head_service,
     professor_service,
     rag_service,
@@ -45,13 +47,36 @@ class FunctionExecutor:
         self.dept_head_id = dept_head_id
         self.dean_id = dean_id
 
+    def _perm_ctx(self) -> "PermissionContext":
+        role = (
+            "student" if self.student_id else
+            "professor" if self.professor_id else
+            "department_head" if self.dept_head_id else
+            "dean" if self.dean_id else
+            "public"
+        )
+        return PermissionContext(
+            role=role,
+            student_id=self.student_id,
+            professor_id=self.professor_id,
+            dept_head_id=self.dept_head_id,
+            dean_id=self.dean_id,
+        )
+
     async def execute(self, function_name: str, arguments: dict) -> str:
         handler = self._FUNCTION_MAP.get(function_name)
         if not handler:
             return json.dumps({"success": False, "error": f"Unknown function: {function_name}"})
         try:
+            # Permission Firewall (#3): authorize + scope-bind before execution.
+            arguments = await permission_firewall.enforce(
+                self._perm_ctx(), self.db, function_name, arguments
+            )
             result = await handler(self, arguments)
             return json.dumps(result, default=str)
+        except FirewallDenied as e:
+            logger.warning("firewall blocked %s: %s", function_name, e.reason)
+            return json.dumps({"success": False, "blocked": True, "error": f"Permission denied: {e.reason}"})
         except Exception as e:
             logger.error("Function %s failed: %s", function_name, e)
             return json.dumps({"success": False, "error": str(e)})
