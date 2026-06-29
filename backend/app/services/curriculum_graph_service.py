@@ -1,421 +1,597 @@
-"""Curriculum knowledge-graph service.
+"""Curriculum Knowledge Graph — Foundation layer (Enhancement #4).
 
-Lifts the relational curriculum (courses + the `prerequisites` table) into an
-explicit prerequisite DAG and provides library-free, explainable graph
-algorithms on top of it, plus a scored course-recommendation engine.
+Lifts the relational curriculum tables (``courses``, ``prerequisites``,
+``degree_plan_courses``, ``student_enrollments``) into an explicit directed
+acyclic graph (DAG) so the system can answer *structural* questions that plain
+row lookups cannot:
 
-Nodes are courses; a directed edge ``prereq -> course`` means "prereq must be
-completed before course". The algorithms are intentionally hand-rolled (no
-graph library) so every result is transparent and defensible:
+* the full **transitive prerequisite closure** of a course (everything you must
+  pass, directly or indirectly, before you can take it);
+* the set of courses a student is **eligible to take right now** (the "available
+  now" frontier);
+* the **critical path** / **minimum number of semesters** needed to finish a
+  degree plan, respecting prerequisite ordering and a per-semester credit cap;
+* which courses are structural **bottlenecks** — the ones that gate the most
+  downstream courses, so a failure there hurts the most.
 
-- transitive prerequisite closure  (what must I take *before* X)   — DFS
-- transitive unlocks / downstream   (what does X open up)           — reverse DFS
-- bottleneck ranking                (which courses unlock the most) — sort by unlocks
-- critical path                      (min sequential terms)          — longest-path DP
-- minimum-semester plan             (prereq-respecting, credit-cap)  — greedy layering
-- scored recommendations            (degree-need + structural leverage)
+Nodes are courses. A prerequisite row ``(course_id, prerequisite_course_id)``
+becomes a directed edge ``prerequisite -> course`` ("you must take the
+prerequisite before the course"). The graph algorithms below are intentionally
+hand-rolled (DFS closure, Kahn topological sort, longest-path DP, greedy layered
+scheduling) so the logic is fully inspectable and explainable in the report —
+no external graph library.
 
-All functions return plain JSON-serializable dicts/lists so they can be wrapped
-directly as agent tools or HTTP responses. They reuse the eligibility helpers in
-``registration_service`` so the "what can I take" rules stay in one place.
+The Student Competency Model (#2) consumes this layer for eligibility and
+structural-difficulty signals. The Course Recommendation Engine (#5) lives here
+too, as a thin scoring layer (``get_course_recommendations``) that ranks the
+eligibility frontier rather than as a separate engine.
 """
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NotFoundError
 from app.models.course import Course, Prerequisite
-from app.models.degree_plan import DegreePlan, DegreePlanCourse
+from app.models.degree_plan import DegreePlanCourse
+from app.models.enrollment import StudentEnrollment
 from app.models.student import Student
-from app.services import competency_service
-from app.services import registration_service as reg
-from app.services import skill_taxonomy as tax
+
+# A course counts as "passed" when the enrollment is completed and the grade is
+# not a failing / non-credit mark. Mirrors student_service.check_prerequisites.
+NON_PASSING_GRADES = {"F", "I", "W"}
+
+# Typical full-time credit ceiling used when estimating minimum semesters.
+DEFAULT_MAX_CREDITS_PER_SEMESTER = 18
 
 
-# ── Graph loading ───────────────────────────────────────────────────────────
+# --------------------------------------------------------------------------- #
+# In-memory graph
+# --------------------------------------------------------------------------- #
+@dataclass
+class CourseNode:
+    id: int
+    code: str
+    name: str
+    credits: int
+    department_id: int | None
 
 
-class _Graph:
-    """In-memory snapshot of the prerequisite DAG plus course metadata."""
+@dataclass
+class CurriculumGraph:
+    """An in-memory prerequisite DAG over the course catalog.
 
-    def __init__(self) -> None:
-        # prereq_of[c] = set of courses that must be completed before c
-        self.prereq_of: dict[int, set[int]] = {}
-        # unlocks[p] = set of courses that have p as a (direct) prerequisite
-        self.unlocks: dict[int, set[int]] = {}
-        # course_id -> {code, name, credits, department_id, is_active}
-        self.info: dict[int, dict] = {}
-        self.by_code: dict[str, int] = {}
+    ``prereqs[c]``  = set of courses that are *direct* prerequisites of ``c``.
+    ``unlocks[c]``  = set of courses that list ``c`` as a direct prerequisite
+                      (i.e. the courses ``c`` directly unlocks).
+    """
 
-    def code(self, cid: int) -> str | None:
-        info = self.info.get(cid)
-        return info["code"] if info else None
+    nodes: dict[int, CourseNode] = field(default_factory=dict)
+    prereqs: dict[int, set[int]] = field(default_factory=dict)
+    unlocks: dict[int, set[int]] = field(default_factory=dict)
 
+    # ---- construction -----------------------------------------------------
+    def add_course(self, node: CourseNode) -> None:
+        self.nodes[node.id] = node
+        self.prereqs.setdefault(node.id, set())
+        self.unlocks.setdefault(node.id, set())
 
-async def _load_graph(db: AsyncSession) -> _Graph:
-    """Load every course and every prerequisite edge into an in-memory DAG."""
-    g = _Graph()
+    def add_prerequisite(self, course_id: int, prerequisite_id: int) -> None:
+        # Ignore dangling references to courses that aren't in the graph.
+        if course_id not in self.nodes or prerequisite_id not in self.nodes:
+            return
+        self.prereqs[course_id].add(prerequisite_id)
+        self.unlocks[prerequisite_id].add(course_id)
 
-    course_rows = (await db.execute(
-        select(
-            Course.id, Course.code, Course.name,
-            Course.credits, Course.department_id, Course.is_active,
-        )
-    )).all()
-    for cid, code, name, credits, dept_id, is_active in course_rows:
-        g.info[cid] = {
-            "code": code,
-            "name": name,
-            "credits": credits,
-            "department_id": dept_id,
-            "is_active": is_active,
-        }
-        g.by_code[code] = cid
+    def by_code(self, code: str) -> CourseNode | None:
+        code = code.strip().upper()
+        for node in self.nodes.values():
+            if node.code.upper() == code:
+                return node
+        return None
 
-    edge_rows = (await db.execute(
-        select(Prerequisite.course_id, Prerequisite.prerequisite_course_id)
-    )).all()
-    for course_id, prereq_id in edge_rows:
-        g.prereq_of.setdefault(course_id, set()).add(prereq_id)
-        g.unlocks.setdefault(prereq_id, set()).add(course_id)
-
-    return g
-
-
-def _transitive(adj: dict[int, set[int]], start: int) -> set[int]:
-    """All nodes reachable from ``start`` along ``adj`` (excluding start)."""
-    seen: set[int] = set()
-    stack = list(adj.get(start, ()))
-    while stack:
-        n = stack.pop()
-        if n in seen:
-            continue
-        seen.add(n)
-        stack.extend(adj.get(n, ()))
-    return seen
-
-
-def _resolve_course(g: _Graph, course_code: str) -> int:
-    cid = g.by_code.get(course_code)
-    if cid is None:
-        raise NotFoundError(f"Course with code '{course_code}' not found")
-    return cid
-
-
-def _brief(g: _Graph, cid: int) -> dict:
-    info = g.info.get(cid, {})
-    return {"code": info.get("code"), "name": info.get("name")}
-
-
-# ── Prerequisite closure & unlocks ──────────────────────────────────────────
-
-
-async def prerequisite_tree(db: AsyncSession, course_code: str) -> dict:
-    """Return the direct and full (transitive) set of prerequisites for a course."""
-    g = await _load_graph(db)
-    cid = _resolve_course(g, course_code)
-    direct = sorted(g.prereq_of.get(cid, set()))
-    allp = sorted(_transitive(g.prereq_of, cid))
-    return {
-        "course": _brief(g, cid),
-        "direct_prerequisites": [_brief(g, p) for p in direct],
-        "all_prerequisites": [_brief(g, p) for p in allp],
-        "total_required_before": len(allp),
-    }
-
-
-async def course_unlocks(db: AsyncSession, course_code: str) -> dict:
-    """Return the courses that ``course_code`` unlocks (directly and transitively)."""
-    g = await _load_graph(db)
-    cid = _resolve_course(g, course_code)
-    direct = sorted(g.unlocks.get(cid, set()))
-    allu = sorted(_transitive(g.unlocks, cid))
-    return {
-        "course": _brief(g, cid),
-        "direct_unlocks": [_brief(g, c) for c in direct],
-        "all_unlocks": [_brief(g, c) for c in allu],
-        "unlock_count": len(allu),
-    }
-
-
-# ── Bottleneck ranking ──────────────────────────────────────────────────────
-
-
-async def bottleneck_courses(
-    db: AsyncSession, department_id: int | None = None, limit: int = 10
-) -> list[dict]:
-    """Rank courses by how many other courses they transitively unlock.
-    A high count means the course is a 'gateway' that gates much of the
-    curriculum, so a failure/delay there is costly."""
-    g = await _load_graph(db)
-    ranked: list[dict] = []
-    for cid, info in g.info.items():
-        if department_id is not None and info["department_id"] != department_id:
-            continue
-        count = len(_transitive(g.unlocks, cid))
-        if count == 0:
-            continue
-        ranked.append({
-            "code": info["code"],
-            "name": info["name"],
-            "unlocks": count,
-        })
-    ranked.sort(key=lambda r: (-r["unlocks"], r["code"]))
-    return ranked[:limit]
-
-
-# ── Critical path (minimum sequential terms) ────────────────────────────────
-
-
-def _longest_chain(
-    prereq_of: dict[int, set[int]], nodes: set[int]
-) -> tuple[int, list[int]]:
-    """Longest prerequisite chain within ``nodes``. Returns (length, path)
-    where path runs root-prerequisite -> ... -> deepest course."""
-    memo: dict[int, tuple[int, list[int]]] = {}
-
-    def dfs(c: int) -> tuple[int, list[int]]:
-        if c in memo:
-            return memo[c]
-        best_len, best_path = 1, [c]
-        for p in prereq_of.get(c, ()):
-            if p not in nodes:
+    # ---- structural queries ----------------------------------------------
+    def transitive_prerequisites(self, course_id: int) -> set[int]:
+        """Every course that must be passed before ``course_id`` (full closure)."""
+        seen: set[int] = set()
+        stack = list(self.prereqs.get(course_id, ()))
+        while stack:
+            cur = stack.pop()
+            if cur in seen:
                 continue
-            length, path = dfs(p)
-            if length + 1 > best_len:
-                best_len, best_path = length + 1, path + [c]
-        memo[c] = (best_len, best_path)
-        return memo[c]
+            seen.add(cur)
+            stack.extend(self.prereqs.get(cur, ()))
+        return seen
 
-    best: tuple[int, list[int]] = (0, [])
-    for c in nodes:
-        length, path = dfs(c)
-        if length > best[0]:
-            best = (length, path)
-    return best
+    def transitive_unlocks(self, course_id: int) -> set[int]:
+        """Every course that (directly or indirectly) depends on ``course_id``."""
+        seen: set[int] = set()
+        stack = list(self.unlocks.get(course_id, ()))
+        while stack:
+            cur = stack.pop()
+            if cur in seen:
+                continue
+            seen.add(cur)
+            stack.extend(self.unlocks.get(cur, ()))
+        return seen
+
+    def is_eligible(self, course_id: int, passed: set[int]) -> bool:
+        """True when every direct prerequisite of ``course_id`` is in ``passed``."""
+        return self.prereqs.get(course_id, set()) <= passed
+
+    def available_frontier(
+        self, passed: set[int], taken: set[int], among: set[int] | None = None
+    ) -> list[int]:
+        """Courses eligible to enroll in *now*: all prerequisites satisfied,
+        not already passed or in progress. Restricted to ``among`` if given."""
+        candidates = among if among is not None else set(self.nodes)
+        return [
+            cid
+            for cid in candidates
+            if cid not in taken
+            and cid not in passed
+            and self.is_eligible(cid, passed)
+        ]
+
+    def topological_order(self, among: set[int] | None = None) -> list[int]:
+        """Kahn's algorithm over ``among`` (default: whole graph). Courses with
+        a prerequisite cycle are dropped from the result."""
+        scope = among if among is not None else set(self.nodes)
+        indeg = {c: len(self.prereqs.get(c, set()) & scope) for c in scope}
+        queue = [c for c, d in indeg.items() if d == 0]
+        order: list[int] = []
+        while queue:
+            cur = queue.pop()
+            order.append(cur)
+            for nxt in self.unlocks.get(cur, set()):
+                if nxt in indeg:
+                    indeg[nxt] -= 1
+                    if indeg[nxt] == 0:
+                        queue.append(nxt)
+        return order
+
+    def critical_path(self, among: set[int] | None = None) -> list[int]:
+        """Longest prerequisite chain within ``among`` — the sequence of courses
+        that *cannot* be parallelized and therefore lower-bounds graduation
+        time. Returned ordered prerequisite -> dependent."""
+        scope = among if among is not None else set(self.nodes)
+        order = self.topological_order(scope)
+        best_len: dict[int, int] = {}
+        parent: dict[int, int | None] = {}
+        for cid in order:
+            chosen_parent = None
+            chosen_len = 0
+            for pre in self.prereqs.get(cid, set()) & scope:
+                if best_len.get(pre, 0) > chosen_len:
+                    chosen_len = best_len[pre]
+                    chosen_parent = pre
+            best_len[cid] = chosen_len + 1
+            parent[cid] = chosen_parent
+        if not best_len:
+            return []
+        end = max(best_len, key=lambda c: best_len[c])
+        path: list[int] = []
+        cur: int | None = end
+        while cur is not None:
+            path.append(cur)
+            cur = parent.get(cur)
+        path.reverse()
+        return path
+
+    def min_semesters(
+        self,
+        among: set[int],
+        already_passed: set[int] | None = None,
+        max_credits: int = DEFAULT_MAX_CREDITS_PER_SEMESTER,
+    ) -> list[list[int]]:
+        """Greedy layered schedule of ``among`` (minus ``already_passed``) into
+        semesters, respecting prerequisites and a per-semester credit cap.
+        Within a semester, courses that unlock more downstream work are picked
+        first. Returns the list of semesters, each a list of course ids."""
+        passed = set(already_passed or set())
+        remaining = {c for c in among if c not in passed}
+        semesters: list[list[int]] = []
+        guard = 0
+        while remaining and guard <= len(among) + 1:
+            guard += 1
+            eligible = [
+                c
+                for c in remaining
+                if (self.prereqs.get(c, set()) & among) <= passed
+            ]
+            if not eligible:
+                break  # remaining courses are blocked by a cycle / missing prereq
+            # Prefer structural bottlenecks first, then heavier courses.
+            eligible.sort(
+                key=lambda c: (
+                    len(self.transitive_unlocks(c)),
+                    self.nodes[c].credits,
+                ),
+                reverse=True,
+            )
+            term: list[int] = []
+            load = 0
+            for c in eligible:
+                credits = self.nodes[c].credits or 0
+                if load + credits <= max_credits or not term:
+                    term.append(c)
+                    load += credits
+            semesters.append(term)
+            passed.update(term)
+            remaining.difference_update(term)
+        return semesters
+
+    def bottlenecks(self, among: set[int] | None = None) -> list[tuple[int, int]]:
+        """Courses ranked by how many other courses they (transitively) gate.
+        Returns ``[(course_id, downstream_count), ...]`` descending."""
+        scope = among if among is not None else set(self.nodes)
+        scored = [
+            (c, len(self.transitive_unlocks(c) & scope))
+            for c in scope
+        ]
+        scored = [s for s in scored if s[1] > 0]
+        scored.sort(key=lambda s: s[1], reverse=True)
+        return scored
 
 
-async def critical_path(
-    db: AsyncSession, degree_plan_id: int | None = None
-) -> dict:
-    """The longest prerequisite chain = the minimum number of sequential
-    semesters required if each course in the chain is taken one term apart.
-    If ``degree_plan_id`` is given, the chain is restricted to that plan's
-    courses; otherwise the whole catalogue is considered."""
-    g = await _load_graph(db)
-    if degree_plan_id is not None:
-        rows = (await db.execute(
-            select(DegreePlanCourse.course_id)
-            .where(DegreePlanCourse.degree_plan_id == degree_plan_id)
-        )).all()
-        nodes = {r[0] for r in rows}
-    else:
-        nodes = set(g.info.keys())
+# --------------------------------------------------------------------------- #
+# Loaders — relational tables -> graph
+# --------------------------------------------------------------------------- #
+async def load_graph(db: AsyncSession) -> CurriculumGraph:
+    """Build the full catalog prerequisite DAG in a fixed number of queries."""
+    graph = CurriculumGraph()
 
-    length, path = _longest_chain(g.prereq_of, nodes)
+    courses = (await db.execute(select(Course).where(Course.is_active.is_(True)))).unique().scalars().all()
+    for c in courses:
+        graph.add_course(
+            CourseNode(
+                id=c.id,
+                code=c.code,
+                name=c.name,
+                credits=c.credits,
+                department_id=c.department_id,
+            )
+        )
+
+    edges = (await db.execute(select(Prerequisite))).unique().scalars().all()
+    for e in edges:
+        graph.add_prerequisite(e.course_id, e.prerequisite_course_id)
+
+    return graph
+
+
+async def _plan_course_ids(db: AsyncSession, degree_plan_id: int) -> set[int]:
+    rows = (
+        await db.execute(
+            select(DegreePlanCourse.course_id).where(
+                DegreePlanCourse.degree_plan_id == degree_plan_id
+            )
+        )
+    ).scalars().all()
+    return set(rows)
+
+
+async def _student_progress(
+    db: AsyncSession, student_id: int
+) -> tuple[set[int], set[int]]:
+    """Return ``(passed_ids, taken_ids)`` for a student. ``passed`` = completed
+    with a passing grade; ``taken`` = any enrollment (used to avoid recommending
+    in-progress courses)."""
+    enrollments = (
+        await db.execute(
+            select(StudentEnrollment).where(
+                StudentEnrollment.student_id == student_id
+            )
+        )
+    ).unique().scalars().all()
+    passed: set[int] = set()
+    taken: set[int] = set()
+    for e in enrollments:
+        taken.add(e.course_id)
+        if e.status == "completed" and (e.grade or "") not in NON_PASSING_GRADES:
+            passed.add(e.course_id)
+    return passed, taken
+
+
+def _course_brief(node: CourseNode) -> dict:
     return {
-        "minimum_sequential_terms": length,
-        "longest_chain": [_brief(g, c) for c in path],
+        "course_id": node.id,
+        "code": node.code,
+        "name": node.name,
+        "credits": node.credits,
     }
 
 
-# ── Minimum-semester plan (prereq-respecting, credit-capped) ─────────────────
+# --------------------------------------------------------------------------- #
+# Public service API (JSON-friendly, used by router + agent tools)
+# --------------------------------------------------------------------------- #
+async def get_prerequisite_tree(db: AsyncSession, course_code: str) -> dict:
+    """Full prerequisite structure of a course: nested direct tree, the flat
+    transitive closure, and the chain depth (how many sequential terms of
+    prerequisites stand in front of it)."""
+    graph = await load_graph(db)
+    node = graph.by_code(course_code)
+    if not node:
+        raise NotFoundError(f"Course with code '{course_code}' not found")
+
+    def build(cid: int, seen: frozenset[int]) -> dict:
+        n = graph.nodes[cid]
+        children = []
+        for pre in sorted(graph.prereqs.get(cid, set())):
+            if pre in seen:  # cycle guard
+                continue
+            children.append(build(pre, seen | {pre}))
+        return {**_course_brief(n), "prerequisites": children}
+
+    closure = graph.transitive_prerequisites(node.id)
+    # Chain depth = length of the longest prereq path ending at this course.
+    sub = closure | {node.id}
+    depth = max(len(graph.critical_path(sub)) - 1, 0) if closure else 0
+
+    return {
+        "course": _course_brief(node),
+        "tree": build(node.id, frozenset({node.id})),
+        "all_prerequisites": [
+            _course_brief(graph.nodes[c]) for c in sorted(closure)
+        ],
+        "total_prerequisite_courses": len(closure),
+        "prerequisite_chain_depth": depth,
+    }
 
 
-async def min_semester_plan(db: AsyncSession, student_id: int) -> dict:
-    """Lay out the student's *remaining* required courses across future
-    semesters, respecting prerequisites and the degree plan's per-semester
-    credit cap, using greedy layered scheduling (earliest term first)."""
-    student = (await db.execute(
-        select(Student)
-        .where(Student.id == student_id)
-    )).unique().scalar_one_or_none()
+async def get_available_courses(db: AsyncSession, student_id: int) -> dict:
+    """The 'available now' frontier for a student: catalog courses whose
+    prerequisites are all satisfied and that the student hasn't taken yet,
+    split into in-plan vs. other-department offerings."""
+    student = (
+        await db.execute(select(Student).where(Student.id == student_id))
+    ).unique().scalar_one_or_none()
     if not student:
-        raise NotFoundError("Student not found")
+        raise NotFoundError(f"Student {student_id} not found")
+
+    graph = await load_graph(db)
+    passed, taken = await _student_progress(db, student_id)
+    plan_ids = (
+        await _plan_course_ids(db, student.degree_plan_id)
+        if student.degree_plan_id
+        else set()
+    )
+
+    frontier = graph.available_frontier(passed, taken)
+    in_plan, other = [], []
+    for cid in frontier:
+        brief = _course_brief(graph.nodes[cid])
+        (in_plan if cid in plan_ids else other).append(brief)
+
+    in_plan.sort(key=lambda c: c["code"])
+    other.sort(key=lambda c: c["code"])
+    return {
+        "student_id": student_id,
+        "passed_count": len(passed),
+        "available_in_degree_plan": in_plan,
+        "available_other": other,
+        "total_available": len(frontier),
+    }
+
+
+# --------------------------------------------------------------------------- #
+# Course recommendation — a thin scoring layer over the eligibility frontier.
+#
+# This is *not* a separate engine; it is the graph's ranking of the courses it
+# already deems eligible. Eligibility (every prerequisite satisfied) is the
+# hard gate — only the frontier is ever scored. Among those, each course gets a
+# transparent weighted score fusing three signals: how much the course counts
+# toward the degree (graph + degree plan), how much downstream work it unlocks
+# (graph structure), and how well it fits the student's demonstrated strengths
+# (Competency Model #2). The weights are explicit and the per-course breakdown
+# is returned, so the ranking is fully explainable.
+# --------------------------------------------------------------------------- #
+RECOMMENDATION_WEIGHTS = {
+    "degree_requirement": 0.40,  # in the student's degree plan vs. elsewhere
+    "structural_leverage": 0.30,  # how many downstream courses it unlocks
+    "competency_fit": 0.30,  # match to the student's demonstrated strengths
+}
+_OFF_PLAN_PRIORITY = 0.3  # a course outside the degree plan still has some value
+_NEUTRAL_FIT = 0.5  # when we have no competency signal for a course
+
+
+async def get_course_recommendations(
+    db: AsyncSession, student_id: int, limit: int = 5
+) -> dict:
+    """Rank the student's eligible-now courses by a transparent weighted score.
+
+    Only courses on the eligibility frontier (all prerequisites satisfied) are
+    considered. Each is scored by ``RECOMMENDATION_WEIGHTS`` over three signals,
+    and every result carries the score breakdown plus a plain-language reason."""
+    # Lazy import: competency_service imports this module, so importing it at
+    # module load time would be a circular import.
+    from app.services import competency_service as comp
+    from app.services import skill_taxonomy as tax
+
+    student = (
+        await db.execute(select(Student).where(Student.id == student_id))
+    ).unique().scalar_one_or_none()
+    if not student:
+        raise NotFoundError(f"Student {student_id} not found")
+
+    graph = await load_graph(db)
+    passed, taken = await _student_progress(db, student_id)
+    plan_ids = (
+        await _plan_course_ids(db, student.degree_plan_id)
+        if student.degree_plan_id
+        else set()
+    )
+    frontier = graph.available_frontier(passed, taken)
+    if not frontier:
+        return {"student_id": student_id, "recommendations": [],
+                "weights": RECOMMENDATION_WEIGHTS, "total_eligible": 0}
+
+    # Competency signals: per-domain proficiency + course -> taught skills.
+    fingerprint = await comp.get_skill_fingerprint(db, student_id)
+    domain_prof = {d["domain"]: d["proficiency"] for d in fingerprint["domains"]}
+    skill_map = await comp._course_skill_map(db)
+
+    def competency_fit(code: str) -> float:
+        """Weighted average of the student's proficiency across the domains the
+        course teaches. Neutral when we have no signal for it."""
+        skills = skill_map.get(code, {})
+        num = den = 0.0
+        for skill, weight in skills.items():
+            domain = tax.SKILL_TO_DOMAIN.get(skill)
+            if domain is None:
+                continue
+            num += weight * domain_prof.get(domain, _NEUTRAL_FIT)
+            den += weight
+        return round(num / den, 3) if den else _NEUTRAL_FIT
+
+    # Structural leverage, normalized so the most-unlocking eligible course = 1.
+    leverage_raw = {cid: len(graph.transitive_unlocks(cid)) for cid in frontier}
+    max_leverage = max(leverage_raw.values()) or 1
+
+    w = RECOMMENDATION_WEIGHTS
+    ranked = []
+    for cid in frontier:
+        node = graph.nodes[cid]
+        in_plan = cid in plan_ids
+        req = 1.0 if in_plan else _OFF_PLAN_PRIORITY
+        leverage = round(leverage_raw[cid] / max_leverage, 3)
+        fit = competency_fit(node.code)
+        score = round(
+            w["degree_requirement"] * req
+            + w["structural_leverage"] * leverage
+            + w["competency_fit"] * fit,
+            3,
+        )
+        reasons = [
+            "counts toward your degree plan" if in_plan
+            else "an elective outside your degree plan",
+        ]
+        if leverage_raw[cid]:
+            reasons.append(f"unlocks {leverage_raw[cid]} later course(s)")
+        reasons.append(
+            f"fits your demonstrated strengths ({fit})" if fit >= _NEUTRAL_FIT
+            else f"would stretch you in less-practiced areas ({fit})"
+        )
+        ranked.append({
+            **_course_brief(node),
+            "score": score,
+            "in_degree_plan": in_plan,
+            "breakdown": {
+                "degree_requirement": req,
+                "structural_leverage": leverage,
+                "competency_fit": fit,
+            },
+            "why": "; ".join(reasons) + ".",
+        })
+
+    ranked.sort(key=lambda c: (c["score"], c["code"]), reverse=True)
+    return {
+        "student_id": student_id,
+        "total_eligible": len(frontier),
+        "weights": w,
+        "recommendations": ranked[:limit],
+    }
+
+
+async def get_graduation_path(
+    db: AsyncSession,
+    student_id: int,
+    max_credits: int = DEFAULT_MAX_CREDITS_PER_SEMESTER,
+) -> dict:
+    """Structural graduation forecast for a student: remaining required courses,
+    a prerequisite-respecting semester-by-semester schedule, the minimum number
+    of semesters that schedule takes, and the critical (non-parallelizable)
+    path through what's left."""
+    student = (
+        await db.execute(select(Student).where(Student.id == student_id))
+    ).unique().scalar_one_or_none()
+    if not student:
+        raise NotFoundError(f"Student {student_id} not found")
     if not student.degree_plan_id:
         raise NotFoundError("Student has no degree plan assigned")
 
-    g = await _load_graph(db)
+    graph = await load_graph(db)
+    passed, _ = await _student_progress(db, student_id)
+    plan_ids = await _plan_course_ids(db, student.degree_plan_id)
+    # Only schedule plan courses that actually exist in the active catalog graph.
+    plan_ids &= set(graph.nodes)
 
-    # Courses in the plan, and the per-semester credit cap.
-    plan_rows = (await db.execute(
-        select(DegreePlanCourse.course_id, DegreePlanCourse.semester_number)
-        .where(DegreePlanCourse.degree_plan_id == student.degree_plan_id)
-    )).all()
-    plan_ids = {r[0] for r in plan_rows}
-    sem_num = {cid: (s if s is not None else 99) for cid, s in plan_rows}
-    max_credits = 21
-    dp = await db.get(DegreePlan, student.degree_plan_id)
-    if dp and dp.max_credits_per_semester:
-        max_credits = dp.max_credits_per_semester
+    remaining = {c for c in plan_ids if c not in passed}
+    schedule = graph.min_semesters(plan_ids, already_passed=passed, max_credits=max_credits)
+    crit = graph.critical_path(remaining)
+    credits_remaining = sum(graph.nodes[c].credits or 0 for c in remaining)
 
-    passed = await reg._passed_course_ids(db, student_id)
-    in_progress = await reg._in_progress_course_ids(db, student_id)
-    satisfied = set(passed) | set(in_progress)
-
-    remaining = [
-        cid for cid in plan_ids
-        if cid not in passed and cid not in in_progress
-    ]
-
-    semesters: list[dict] = []
-    guard = 0
-    while remaining and guard < 50:
-        guard += 1
-        # Order candidates by intended plan semester, then code, for stability.
-        remaining.sort(key=lambda c: (sem_num.get(c, 99), g.info.get(c, {}).get("code", "")))
-        layer: list[int] = []
-        layer_credits = 0
-        for cid in remaining:
-            prereqs = g.prereq_of.get(cid, set())
-            if not all(p in satisfied for p in prereqs):
-                continue
-            credits = g.info.get(cid, {}).get("credits", 3)
-            if layer_credits + credits > max_credits:
-                continue
-            layer.append(cid)
-            layer_credits += credits
-        if not layer:
-            break  # remaining courses are blocked (missing external prereqs)
-        for cid in layer:
-            remaining.remove(cid)
-        satisfied |= set(layer)
-        semesters.append({
-            "term": len(semesters) + 1,
-            "courses": [
-                {**_brief(g, c), "credits": g.info.get(c, {}).get("credits", 3)}
-                for c in layer
-            ],
-            "credits": layer_credits,
-        })
-
-    blocked = [_brief(g, c) for c in remaining]
     return {
-        "semesters_remaining": len(semesters),
-        "plan": semesters,
-        "blocked_courses": blocked,  # non-empty only if prereqs can't be met
+        "student_id": student_id,
+        "courses_remaining": len(remaining),
+        "credits_remaining": credits_remaining,
+        "min_semesters_remaining": len(schedule),
+        "critical_path": [_course_brief(graph.nodes[c]) for c in crit],
+        "critical_path_length": len(crit),
+        "suggested_schedule": [
+            {
+                "semester": i + 1,
+                "courses": [_course_brief(graph.nodes[c]) for c in term],
+                "credits": sum(graph.nodes[c].credits or 0 for c in term),
+            }
+            for i, term in enumerate(schedule)
+        ],
     }
 
 
-# ── Scored course recommendations ───────────────────────────────────────────
-
-
-async def recommend_courses(
-    db: AsyncSession, student_id: int, top_n: int = 5
-) -> list[dict]:
-    """Score the courses the student is *eligible* to take right now and return
-    the top ``top_n``. Eligibility (prereqs met, not already passed, offered this
-    term, within year, ...) is delegated to ``registration_service`` — it is a
-    hard gate, not a scoring factor. Among eligible courses we rank by:
-
-        score = 0.4 * degree_requirement
-              + 0.3 * structural_leverage
-              + 0.3 * competency_fit
-
-    where ``degree_requirement`` rewards required (non-elective) plan courses,
-    ``structural_leverage`` rewards courses that unlock the most future courses,
-    and ``competency_fit`` rewards courses aligned with the student's demonstrated
-    skill domains (from the competency model). When the student has no competency
-    signal yet (no completed courses), ``competency_fit`` is neutral (0.5).
-    """
-    g = await _load_graph(db)
-
-    # Which plan courses are electives? (for the degree_requirement factor)
-    student = (await db.execute(
-        select(Student).where(Student.id == student_id)
-    )).unique().scalar_one_or_none()
-    if not student or not student.degree_plan_id:
-        return []
-    elective_rows = (await db.execute(
-        select(DegreePlanCourse.course_id, DegreePlanCourse.is_elective)
-        .where(DegreePlanCourse.degree_plan_id == student.degree_plan_id)
-    )).all()
-    is_elective = {cid: bool(e) for cid, e in elective_rows}
-
-    # Eligible-now courses (reuses all the registration rules).
-    try:
-        eligible = await reg.get_eligible_courses(db, student_id)
-    except Exception:
-        # No current/open semester, no degree plan, etc. — nothing to recommend.
-        return []
-    if not eligible:
-        return []
-
-    # Normalize leverage by the maximum unlock-count across the catalogue so the
-    # factor lands in [0, 1].
-    max_unlocks = max(
-        (len(_transitive(g.unlocks, cid)) for cid in g.info), default=0
+async def get_bottleneck_courses(
+    db: AsyncSession, department_id: int | None = None, limit: int = 10
+) -> dict:
+    """The courses that gate the most downstream work — high-leverage points
+    where a failure or a teaching-quality problem has outsized impact. Useful
+    for HoD/dean oversight. Scoped to a department when given."""
+    graph = await load_graph(db)
+    scope = (
+        {c for c, n in graph.nodes.items() if n.department_id == department_id}
+        if department_id is not None
+        else None
     )
+    ranked = graph.bottlenecks(scope)[:limit]
+    return {
+        "department_id": department_id,
+        "bottlenecks": [
+            {**_course_brief(graph.nodes[cid]), "unlocks_downstream": count}
+            for cid, count in ranked
+        ],
+    }
 
-    # Factor 3 inputs — the student's per-domain proficiency (competency model).
-    prof_map = await competency_service.proficiency_by_domain(db, student_id)
-    has_competency_signal = any(v > 0 for v in prof_map.values())
 
-    scored: list[dict] = []
-    for ec in eligible:
-        cid = ec.course.id
-        # Factor 1 — degree requirement.
-        if cid not in is_elective:
-            degree_requirement = 0.3  # not in plan (shouldn't usually happen)
-        elif is_elective[cid]:
-            degree_requirement = 0.6
-        else:
-            degree_requirement = 1.0
-        # Factor 2 — structural leverage.
-        unlock_count = len(_transitive(g.unlocks, cid))
-        leverage = (unlock_count / max_unlocks) if max_unlocks else 0.0
-        # Factor 3 — competency fit: exposure-weighted average of the student's
-        # proficiency across the domains this course teaches. Neutral (0.5) when
-        # the student has no competency signal yet, or the course is untagged.
-        domain_weights = tax.COURSE_DOMAIN_WEIGHTS.get(ec.course.code)
-        if not has_competency_signal or not domain_weights:
-            competency_fit = 0.5
-        else:
-            total_w = sum(domain_weights.values())
-            competency_fit = (
-                sum(prof_map.get(d, 0.0) * w for d, w in domain_weights.items())
-                / total_w
-            ) if total_w else 0.5
+async def get_degree_plan_structure(
+    db: AsyncSession,
+    degree_plan_id: int,
+    max_credits: int = DEFAULT_MAX_CREDITS_PER_SEMESTER,
+) -> dict:
+    """Whole-plan structural summary: topological levels, critical path, the
+    theoretical minimum number of semesters, and bottleneck courses. This is
+    the 'structural truth' view the recommendation engine and dashboards lean
+    on."""
+    graph = await load_graph(db)
+    plan_ids = await _plan_course_ids(db, degree_plan_id) & set(graph.nodes)
+    if not plan_ids:
+        raise NotFoundError(f"Degree plan {degree_plan_id} has no catalog courses")
 
-        score = (
-            0.4 * degree_requirement
-            + 0.3 * leverage
-            + 0.3 * competency_fit
-        )
+    schedule = graph.min_semesters(plan_ids, max_credits=max_credits)
+    crit = graph.critical_path(plan_ids)
+    ranked = graph.bottlenecks(plan_ids)[:5]
+    total_credits = sum(graph.nodes[c].credits or 0 for c in plan_ids)
 
-        # Plain-language explanation.
-        if unlock_count > 0:
-            sample = sorted(g.unlocks.get(cid, set()))[:3]
-            sample_codes = ", ".join(g.code(s) for s in sample if g.code(s))
-            why_leverage = (
-                f"unlocks {unlock_count} later course(s)"
-                + (f" (e.g. {sample_codes})" if sample_codes else "")
-            )
-        else:
-            why_leverage = "does not gate other courses"
-        why_req = (
-            "a required course in your degree plan"
-            if degree_requirement == 1.0
-            else "an elective in your degree plan"
-            if degree_requirement == 0.6
-            else "not part of your degree plan"
-        )
-        why = f"It is {why_req} and {why_leverage}."
-        if has_competency_signal and domain_weights and competency_fit >= 0.6:
-            why += " It also aligns with your strongest skill areas."
-
-        scored.append({
-            "code": ec.course.code,
-            "name": ec.course.name,
-            "credits": ec.course.credits,
-            "score": round(score, 3),
-            "factors": {
-                "degree_requirement": round(degree_requirement, 3),
-                "structural_leverage": round(leverage, 3),
-                "competency_fit": round(competency_fit, 3),
-            },
-            "why": why,
-        })
-
-    scored.sort(key=lambda r: (-r["score"], r["code"]))
-    return scored[:top_n]
+    return {
+        "degree_plan_id": degree_plan_id,
+        "total_courses": len(plan_ids),
+        "total_credits": total_credits,
+        "min_semesters": len(schedule),
+        "critical_path": [_course_brief(graph.nodes[c]) for c in crit],
+        "critical_path_length": len(crit),
+        "top_bottlenecks": [
+            {**_course_brief(graph.nodes[cid]), "unlocks_downstream": count}
+            for cid, count in ranked
+        ],
+    }

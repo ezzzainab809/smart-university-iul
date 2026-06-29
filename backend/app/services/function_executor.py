@@ -3,7 +3,9 @@ import logging
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
+from app.config import settings
 from app.models.course import Course
 from app.models.department import Department
 from app.models.department_head import DepartmentHead
@@ -11,10 +13,13 @@ from app.models.dean import Dean
 from app.models.enums import Grade, SemesterType
 from app.models.professor import Professor
 from app.models.student import Student
+from app.services.permission_firewall import FirewallDenied, PermissionContext
 from app.services import (
+    competency_predictor,
     competency_service,
     curriculum_graph_service,
     dean_service,
+    permission_firewall,
     department_head_service,
     professor_service,
     rag_service,
@@ -43,13 +48,36 @@ class FunctionExecutor:
         self.dept_head_id = dept_head_id
         self.dean_id = dean_id
 
+    def _perm_ctx(self) -> "PermissionContext":
+        role = (
+            "student" if self.student_id else
+            "professor" if self.professor_id else
+            "department_head" if self.dept_head_id else
+            "dean" if self.dean_id else
+            "public"
+        )
+        return PermissionContext(
+            role=role,
+            student_id=self.student_id,
+            professor_id=self.professor_id,
+            dept_head_id=self.dept_head_id,
+            dean_id=self.dean_id,
+        )
+
     async def execute(self, function_name: str, arguments: dict) -> str:
         handler = self._FUNCTION_MAP.get(function_name)
         if not handler:
             return json.dumps({"success": False, "error": f"Unknown function: {function_name}"})
         try:
+            # Permission Firewall (#3): authorize + scope-bind before execution.
+            arguments = await permission_firewall.enforce(
+                self._perm_ctx(), self.db, function_name, arguments
+            )
             result = await handler(self, arguments)
             return json.dumps(result, default=str)
+        except FirewallDenied as e:
+            logger.warning("firewall blocked %s: %s", function_name, e.reason)
+            return json.dumps({"success": False, "blocked": True, "error": f"Permission denied: {e.reason}"})
         except Exception as e:
             logger.error("Function %s failed: %s", function_name, e)
             return json.dumps({"success": False, "error": str(e)})
@@ -452,6 +480,51 @@ class FunctionExecutor:
         ]
         return {"success": True, "data": data}
 
+    async def _get_available_courses(self, args: dict) -> dict:
+        """Curriculum-graph: courses the student is eligible to take right now."""
+        sid = self._require_student()
+        data = await curriculum_graph_service.get_available_courses(self.db, sid)
+        return {"success": True, "data": data}
+
+    async def _get_graduation_path(self, args: dict) -> dict:
+        """Curriculum-graph: prerequisite-aware minimum-semesters graduation forecast."""
+        sid = self._require_student()
+        data = await curriculum_graph_service.get_graduation_path(self.db, sid)
+        return {"success": True, "data": data}
+
+    async def _get_course_recommendations(self, args: dict) -> dict:
+        """Curriculum-graph: ranked next-course recommendations (eligible frontier
+        scored by degree requirement + structural leverage + competency fit)."""
+        sid = self._require_student()
+        limit = int(args.get("limit") or 5)
+        data = await curriculum_graph_service.get_course_recommendations(
+            self.db, sid, limit=limit
+        )
+        return {"success": True, "data": data}
+
+    async def _get_competency_profile(self, args: dict) -> dict:
+        """Competency model: skill fingerprint + specialization/career recommendation."""
+        sid = self._require_student()
+        fp = await competency_service.get_skill_fingerprint(self.db, sid)
+        rec = await competency_service.get_recommendation(self.db, sid)
+        return {
+            "success": True,
+            "data": {
+                "top_skills": fp["top_skills"],
+                "domains": fp["domains"],
+                "recommended_specialization": rec["recommended_specialization"],
+                "specializations": rec["specializations"],
+                "career_alignment": rec["career_alignment"],
+            },
+        }
+
+    async def _get_at_risk_assessment(self, args: dict) -> dict:
+        """Competency model: explainable at-risk assessment + graduation readiness."""
+        sid = self._require_student()
+        risk = await competency_predictor.predict_at_risk(self.db, sid)
+        readiness = await competency_predictor.graduation_readiness(self.db, sid)
+        return {"success": True, "data": {"risk": risk, "graduation_readiness": readiness}}
+
     # --- University Functions ---
 
     async def _search_courses(self, args: dict) -> dict:
@@ -479,7 +552,9 @@ class FunctionExecutor:
         course = None
         if "course_code" in args and args["course_code"]:
             result = await self.db.execute(
-                select(Course).where(Course.code == args["course_code"])
+                select(Course)
+                .where(Course.code == args["course_code"])
+                .options(selectinload(Course.prerequisites))
             )
             course = result.unique().scalar_one_or_none()
         elif "course_id" in args and args["course_id"]:
@@ -668,11 +743,12 @@ class FunctionExecutor:
         results = await rag_service.similarity_search(
             self.db, args["query"], scope
         )
-        # Threshold tuned for cross-lingual retrieval: English queries against
-        # Arabic-source chunks can score as low as 0.20–0.35 for valid
-        # concept matches. The agent's grounding rule + the language rule
-        # prevent hallucination from any noisy chunks that slip through.
-        relevant = [r for r in results if r["score"] > 0.2]
+        # Drop chunks below the configured minimum relevance score before
+        # passing them to generation. The floor (settings.RAG_MIN_SCORE) is
+        # tuned low for cross-lingual retrieval; the agent's grounding rule +
+        # language rule prevent hallucination from any noisy chunks that slip
+        # through.
+        relevant = [r for r in results if r["score"] > settings.RAG_MIN_SCORE]
         if not relevant:
             return {
                 "success": True,
@@ -847,6 +923,11 @@ class FunctionExecutor:
         "list_semesters": _list_semesters,
         "list_eligible_courses": _list_eligible_courses,
         "get_upcoming_exams": _get_upcoming_exams,
+        "get_available_courses": _get_available_courses,
+        "get_graduation_path": _get_graduation_path,
+        "get_course_recommendations": _get_course_recommendations,
+        "get_competency_profile": _get_competency_profile,
+        "get_at_risk_assessment": _get_at_risk_assessment,
         # University functions
         "search_courses": _search_courses,
         "get_course_details": _get_course_details,

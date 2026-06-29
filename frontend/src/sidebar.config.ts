@@ -3,7 +3,7 @@ import {
   Sparkles, LayoutGrid, BookOpen, Calendar, ListPlus, TrendingUp,
   GraduationCap, ClipboardList, UserCheck, FileText, Wallet, Users,
   Landmark, Building2, CalendarRange, Layers, Bell, HelpCircle, Upload,
-  BarChart2, KeyRound, Lightbulb, Radar,
+  BarChart2, KeyRound,
 } from 'lucide-react'
 import type { Role } from '@/routes.config'
 
@@ -33,8 +33,6 @@ export const sidebarItems: SidebarItem[] = [
   { name: 'Schedule',        path: '/schedule',        permission: ALL,                                          icon: Calendar,      enabled: true },
   { name: 'Registration',    path: '/registration',    permission: ['student'],                                  icon: ListPlus,      enabled: true },
   { name: 'Degree Progress', path: '/progress',        permission: ['student'],                                  icon: TrendingUp,    enabled: true },
-  { name: 'Course Planner',  path: '/planner',         permission: ['student'],                                  icon: Lightbulb,     enabled: true },
-  { name: 'My Skills',       path: '/skills',          permission: ['student'],                                  icon: Radar,         enabled: true },
   { name: 'Transcript',      path: '/transcript',      permission: ['student'],                                  icon: GraduationCap, enabled: true },
   { name: 'Exams',           path: '/exams',           permission: ['student', 'professor', 'department_head', 'dean'], icon: ClipboardList, enabled: true },
   { name: 'Attendance',      path: '/attendance',      permission: ['student', 'professor'],                     icon: UserCheck,     enabled: true },

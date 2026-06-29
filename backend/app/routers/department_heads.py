@@ -3,9 +3,15 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import chat_rate_limit
+from app.core.sse import sse_response
 from app.database import get_db
-from app.dependencies import get_current_department_head
+from app.dependencies import get_current_department_head, get_current_user
 from app.models.department_head import DepartmentHead
+from app.models.user import User
+from app.schemas.announcement import ScopedAnnouncementCreate
+from app.schemas.role_chat import RoleChatRequest, RoleChatResponse
+from app.services import role_agent_service
 from app.services.department_head_service import (
     create_department_announcement,
     get_department_courses,
@@ -16,6 +22,34 @@ from app.services.department_head_service import (
 )
 
 router = APIRouter(prefix="/api/department-heads", tags=["Department Heads"])
+
+
+@router.post("/me/chat", response_model=RoleChatResponse, dependencies=[Depends(chat_rate_limit)])
+async def department_head_chat(
+    data: RoleChatRequest,
+    _: DepartmentHead = Depends(get_current_department_head),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Role-scoped AI assistant for the authenticated department head."""
+    result = await role_agent_service.process_role_message(
+        db, "department_head", user, data.message, [m.model_dump() for m in data.history]
+    )
+    return RoleChatResponse(**result)
+
+
+@router.post("/me/chat/stream", dependencies=[Depends(chat_rate_limit)])
+async def department_head_chat_stream(
+    data: RoleChatRequest,
+    _: DepartmentHead = Depends(get_current_department_head),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Streaming (SSE) variant of the department head assistant."""
+    history = [m.model_dump() for m in data.history]
+    return sse_response(
+        role_agent_service.process_role_message_stream(db, "department_head", user, data.message, history)
+    )
 
 
 @router.get("/me/profile")
@@ -83,78 +117,11 @@ async def get_department_students_endpoint(
 
 @router.post("/department/announcements")
 async def create_department_announcement_endpoint(
-    title: str,
-    content: str,
-    priority: str = "normal",
+    data: ScopedAnnouncementCreate,
     dept_head: DepartmentHead = Depends(get_current_department_head),
     db: AsyncSession = Depends(get_db),
 ):
     """Create a department-level announcement."""
     return await create_department_announcement(
-        db, dept_head.department_id, title, content, priority
+        db, dept_head.department_id, data.title, data.content, data.priority
     )
-@router.get("/department/analytics")
-async def get_department_analytics_endpoint(
-    dept_head: DepartmentHead = Depends(get_current_department_head),
-    db: AsyncSession = Depends(get_db),
-):
-    """Charts data — GPA distribution + enrolment per course."""
-    from app.services.department_head_service import get_department_analytics
-    return await get_department_analytics(db, dept_head.department_id)
-
-
-@router.get("/professors/{professor_id}/schedule")
-async def get_professor_detail_endpoint(
-    professor_id: int,
-    dept_head: DepartmentHead = Depends(get_current_department_head),
-    db: AsyncSession = Depends(get_db),
-):
-    """Detailed profile + schedule + sections + stats for one professor.
-    Returns 404 if the prof is not in this HoD's department."""
-    from app.services.department_head_service import get_professor_detail
-    return await get_professor_detail(db, dept_head.department_id, professor_id)
-
-
-@router.get("/students/{student_id}")
-async def get_student_detail_endpoint(
-    student_id: int,
-    dept_head: DepartmentHead = Depends(get_current_department_head),
-    db: AsyncSession = Depends(get_db),
-):
-    """Profile + transcript + at-risk reasons for one student.
-    Returns 404 if the student is not in this HoD's department."""
-    from app.services.department_head_service import get_student_detail_for_hod
-    return await get_student_detail_for_hod(db, dept_head.department_id, student_id)
-@router.get("/courses/{course_id}")
-async def get_course_detail_endpoint(
-    course_id: int,
-    dept_head: DepartmentHead = Depends(get_current_department_head),
-    db: AsyncSession = Depends(get_db),
-):
-    """Course profile + sections + roster + stats. 404 if outside this dept."""
-    from app.services.department_head_service import get_course_detail_for_hod
-    return await get_course_detail_for_hod(db, dept_head.department_id, course_id)
-@router.get("/department/schedule")
-async def get_department_schedule_endpoint(
-    dept_head: DepartmentHead = Depends(get_current_department_head),
-    db: AsyncSession = Depends(get_db),
-):
-    """Weekly schedule for every section in this department's current semester."""
-    from app.services.department_head_service import get_department_schedule
-    return await get_department_schedule(db, dept_head.department_id)
-@router.get("/department/exams")
-async def get_department_exams_endpoint(
-    when: str = "all",
-    course_code: str | None = None,
-    exam_type: str | None = None,
-    dept_head: DepartmentHead = Depends(get_current_department_head),
-    db: AsyncSession = Depends(get_db),
-):
-    """All exams scheduled for courses in this department.
-    Query params: when=upcoming|past|all · course_code · exam_type."""
-    from app.services.department_head_service import get_department_exams
-    exams = await get_department_exams(
-        db, dept_head.department_id, when=when,
-        course_code=course_code, exam_type=exam_type,
-    )
-    return {"exams": exams}

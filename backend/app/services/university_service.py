@@ -3,7 +3,7 @@ from datetime import date, datetime
 
 from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, lazyload, selectinload
 
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.models.announcement import Announcement
@@ -69,6 +69,23 @@ async def delete_department(db: AsyncSession, department_id: int) -> None:
 # --- Courses ---
 
 
+# CourseRead (list) only serializes Course columns + prerequisite rows. Skip the
+# instructor and the nested prerequisite courses entirely.
+_COURSE_LIST_OPTIONS = (
+    lazyload(Course.instructor),
+    selectinload(Course.prerequisites).options(
+        lazyload(Prerequisite.course),
+        lazyload(Prerequisite.prerequisite_course),
+    ),
+)
+
+# Course detail also feeds the chat get_course_details tool, which reads the
+# instructor name and prerequisite codes. instructor is a joined many-to-one
+# (cheap now that the professor<->courses cycle is broken); load the
+# prerequisite list (each row's prerequisite_course is joined by default).
+_COURSE_DETAIL_OPTIONS = (selectinload(Course.prerequisites),)
+
+
 async def get_all_courses(
     db: AsyncSession,
     department_id: int | None = None,
@@ -76,7 +93,7 @@ async def get_all_courses(
     skip: int = 0,
     limit: int = 50,
 ) -> list[Course]:
-    query = select(Course).where(Course.is_active == True)
+    query = select(Course).where(Course.is_active == True).options(*_COURSE_LIST_OPTIONS)
     if department_id:
         query = query.where(Course.department_id == department_id)
     if semester:
@@ -93,13 +110,8 @@ async def get_all_courses(
 
 
 async def get_course(db: AsyncSession, course_id: int) -> Course:
-    # selectinload(Course.instructor) — Course.instructor is now lazy-by-default;
-    # the chat tool that returns course details (function_executor) reads
-    # instructor.first_name/last_name, so opt in here.
     result = await db.execute(
-        select(Course)
-        .options(selectinload(Course.instructor))
-        .where(Course.id == course_id)
+        select(Course).where(Course.id == course_id).options(*_COURSE_DETAIL_OPTIONS)
     )
     course = result.unique().scalar_one_or_none()
     if not course:
@@ -169,7 +181,11 @@ async def get_schedules(
     skip: int = 0,
     limit: int = 50,
 ) -> list[Schedule]:
-    query = select(Schedule)
+    # ScheduleRead needs course code/name, so eager-load Schedule.course via a
+    # separate query (selectin) instead of lazy-loading it during serialization
+    # (which fails outside the async context). Course's own prerequisite graph
+    # stays lazy="select", so this does not cascade.
+    query = select(Schedule).options(selectinload(Schedule.course))
     if course_id:
         query = query.where(
             Schedule.section.has(CourseSection.course_id == course_id)
@@ -184,7 +200,11 @@ async def get_schedules(
 
 
 async def get_schedule(db: AsyncSession, schedule_id: int) -> Schedule:
-    result = await db.execute(select(Schedule).where(Schedule.id == schedule_id))
+    result = await db.execute(
+        select(Schedule)
+        .where(Schedule.id == schedule_id)
+        .options(lazyload(Schedule.course))
+    )
     schedule = result.unique().scalar_one_or_none()
     if not schedule:
         raise NotFoundError("Schedule not found")
@@ -337,14 +357,18 @@ def _fill_student_scope(student: Student, scope: AnnouncementScope) -> None:
     scope.year = max(1, min(7, date.today().year - student.enrollment_year + 1))
 
 
-def _fill_professor_scope(
-    prof: Professor, scope: AnnouncementScope, course_ids: list[int]
+async def _fill_professor_scope(
+    db: AsyncSession, prof: Professor, scope: AnnouncementScope
 ) -> None:
     if prof.department_id:
         scope.department_ids = [prof.department_id]
     if prof.department and prof.department.faculty_id:
         scope.faculty_ids = [prof.department.faculty_id]
-    scope.course_ids = course_ids
+    # courses_teaching is lazy now; query the ids directly (avoids async lazy-load).
+    result = await db.execute(
+        select(Course.id).where(Course.instructor_id == prof.id)
+    )
+    scope.course_ids = list(result.scalars().all())
 
 
 def _fill_department_head_scope(dh: DepartmentHead, scope: AnnouncementScope) -> None:
@@ -377,16 +401,7 @@ async def build_announcement_scope_for_user(
         return scope
 
     if active_role == "professor" and fm.professor_profile is not None:
-        # courses_teaching is now lazy; fetch the IDs directly so we don't pull
-        # the full Course graph for each course the professor teaches.
-        rows = await db.execute(
-            select(Course.id).where(
-                Course.instructor_id == fm.professor_profile.id
-            )
-        )
-        _fill_professor_scope(
-            fm.professor_profile, scope, [r[0] for r in rows.all()]
-        )
+        await _fill_professor_scope(db, fm.professor_profile, scope)
     elif active_role == "department_head" and fm.department_head_profile is not None:
         _fill_department_head_scope(fm.department_head_profile, scope)
     elif active_role == "dean" and fm.dean_profile is not None:

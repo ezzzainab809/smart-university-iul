@@ -18,6 +18,10 @@ export interface TtsState {
   paused: boolean
   loading: boolean
   speak: (id: string | number, text: string, lang: string) => void
+  /** Queue a sentence for back-to-back playback (streaming voice mode). */
+  enqueue: (id: string | number, text: string, lang: string) => void
+  /** Signal that no more sentences are coming for this id. */
+  finishQueue: (id: string | number) => void
   pause: () => void
   resume: () => void
   stop: () => void
@@ -44,6 +48,17 @@ export function useTts(): TtsState {
   const urlRef = useRef<string | null>(null)
   const modeRef = useRef<'audio' | 'synth' | null>(null)
   const reqRef = useRef(0)
+  // Streaming-voice sentence queue. `req` is captured against reqRef so a new
+  // turn (or stop()) invalidates any in-flight playback of the previous turn.
+  const queueRef = useRef<{
+    id: string | number | null
+    lang: string
+    items: string[]
+    active: boolean
+    done: boolean
+    req: number
+  }>({ id: null, lang: 'en', items: [], active: false, done: false, req: 0 })
+  const playNextRef = useRef<() => void>(() => {})
 
   const freeUrl = () => {
     if (urlRef.current) { URL.revokeObjectURL(urlRef.current); urlRef.current = null }
@@ -163,5 +178,69 @@ export function useTts(): TtsState {
     }
   }, [])
 
-  return { supported, speakingId, paused, loading, speak, pause, resume, stop }
+  // Play the next queued sentence; chains itself via audio.onended. Stored in a
+  // ref so it can recurse without tripping useCallback dependency cycles.
+  playNextRef.current = () => {
+    const q = queueRef.current
+    const myReq = q.req
+    if (myReq !== reqRef.current) { q.active = false; return }
+    if (q.items.length === 0) {
+      q.active = false
+      if (q.done) stop()
+      return
+    }
+    q.active = true
+    const sentence = q.items.shift() as string
+    const audio = audioRef.current
+    setLoading(true)
+    synthesizeSpeech(sentence, q.lang)
+      .then((blob) => {
+        if (myReq !== reqRef.current) return
+        if (!audio) { playNextRef.current(); return }
+        freeUrl()
+        const url = URL.createObjectURL(blob)
+        urlRef.current = url
+        audio.src = url
+        audio.onended = () => { if (myReq === reqRef.current) playNextRef.current() }
+        audio.onerror = () => { if (myReq === reqRef.current) playNextRef.current() }
+        audio.play().then(() => {
+          if (myReq !== reqRef.current) return
+          modeRef.current = 'audio'
+          setLoading(false)
+        }).catch(() => { if (myReq === reqRef.current) playNextRef.current() })
+      })
+      .catch(() => { if (myReq === reqRef.current) playNextRef.current() })
+  }
+
+  const enqueue = useCallback((id: string | number, text: string, lang: string) => {
+    if (!supported) return
+    const clean = cleanForSpeech(text)
+    if (!clean) return
+    const q = queueRef.current
+    if (q.id !== id) {
+      // New turn: invalidate any prior playback and reset the queue.
+      reqRef.current++
+      if (synthSupported) window.speechSynthesis.cancel()
+      if (audioRef.current) audioRef.current.pause()
+      q.id = id
+      q.lang = lang
+      q.items = []
+      q.active = false
+      q.done = false
+      q.req = reqRef.current
+      setSpeakingId(id)
+      setPaused(false)
+    }
+    q.items.push(clean)
+    if (!q.active) playNextRef.current()
+  }, [supported])
+
+  const finishQueue = useCallback((id: string | number) => {
+    const q = queueRef.current
+    if (q.id !== id) return
+    q.done = true
+    if (!q.active && q.items.length === 0) stop()
+  }, [stop])
+
+  return { supported, speakingId, paused, loading, speak, enqueue, finishQueue, pause, resume, stop }
 }

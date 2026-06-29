@@ -31,11 +31,14 @@ class Course(Base):
     instructor = relationship(
         "Professor", back_populates="courses_teaching", lazy="select"
     )
+    # lazy="select": prerequisite_course is itself a Course, so eager loading
+    # prerequisites recursed through the prerequisite chain. Eager-loaded
+    # explicitly (selectinload) where the prerequisite list is actually used.
     prerequisites = relationship(
         "Prerequisite",
         foreign_keys="Prerequisite.course_id",
         back_populates="course",
-        lazy="selectin",
+        lazy="select",
     )
     offered_seasons = relationship(
         "CourseOfferedSeason",

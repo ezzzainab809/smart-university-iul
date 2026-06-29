@@ -1,23 +1,65 @@
+# ─── Python (backend) ───────────────────────────────────────────────
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
-.env
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
 venv/
 .venv/
-*.egg-info/
-dist/
-build/
+env/
+ENV/
+
+# Testing / coverage
 .pytest_cache/
 .coverage
+.coverage.*
 htmlcov/
+.tox/
+.cache/
+
+# Local databases
 *.db
 *.sqlite3
-alembic/versions/*.pyc
 
-# regenerable / local — excluded from git
-docs/node_modules/
-_hw_src/
-_mmdc.log
-hardware/build/
-hardware/.pio/
+# ─── ML datasets (download separately; see backend/app/ml/train_oulad.py) ──
+backend/data/
+*.zip
+# Keep the trained model artifact tracked (backend/app/ml/artifacts/*.joblib)
+
+# ─── Environment / secrets ──────────────────────────────────────────
+# Keep .env.example tracked; ignore real env files everywhere.
+.env
+.env.*
+!.env.example
+
+# ─── Node / frontend (Vite + React) ─────────────────────────────────
+node_modules/
+frontend/dist/
+frontend/build/
+.vite/
+*.local
+
+# ─── Claude Code (personal, machine-local settings) ─────────────────
+# Match at any depth so both ./.claude and backend/.claude are covered.
+**/.claude/settings.local.json
+
+# ─── Editors / IDEs ─────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*~
+
+# ─── OS cruft ───────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ─── Logs ───────────────────────────────────────────────────────────
+*.log
+
+# ─── Local voice debug recordings (not for repo) ────────────────────
+backend/debug_recordings/

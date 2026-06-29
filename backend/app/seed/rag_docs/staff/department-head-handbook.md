@@ -1,0 +1,15 @@
+Department Head Handbook — Leading a Department (Department Head Only)
+
+This handbook describes the responsibilities and authority of a Department Head. It is intended for Department Heads, who lead a single academic department, coordinate its faculty and curriculum, oversee its students' progress, and act as the decision point for academic exceptions within the department. A Department Head sees department-level data for their own department only and reports to the Dean of the faculty.
+
+Assigning instructors and schedules. The Department Head assigns professors to the department's courses each semester, balancing teaching loads and matching expertise to courses, and coordinates the schedule with the Registrar so offerings, sections, and times meet student demand and avoid clashes. The Head ensures every required course is offered when students need it to stay on the critical path to graduation.
+
+Curriculum and quality. The Department Head maintains the department's curriculum: course content, prerequisites, and the degree plan. The Head leads periodic review against program outcomes, approves syllabi for consistency with policy, and proposes curriculum changes to the Dean. Keeping prerequisite chains correct is essential, since they drive registration eligibility and graduation timing.
+
+Approving overrides and petitions. The Department Head is the authority for academic exceptions within the department: prerequisite overrides, course substitutions, overload requests, late changes, and similar petitions. The Head evaluates whether the student is genuinely prepared or the exception is justified, decides, and ensures the decision is recorded. The Head also handles internal-transfer and equivalency mapping for students entering the department.
+
+Monitoring department statistics and at-risk students. The Department Head monitors department-level data — enrollment, course pass and fail rates, GPA distribution, and at-risk and probation lists — to manage quality and intervene early. Using the University Assistant's analytics, the Head identifies struggling cohorts and students, directs advising attention, and adjusts offerings or support. This oversight is at the aggregate and case level for the department's own students.
+
+Handling appeals and conduct. The Department Head is the first formal level for grade appeals and academic-integrity cases within the department, reviewing evidence impartially, consulting independent readers where needed, and deciding, with the Dean as the next level. The Head ensures professors follow grading, attendance, examination, and integrity policies consistently.
+
+Recommending graduation and managing staff. The Department Head performs or oversees the degree audit that confirms a student has met all requirements, and recommends candidates for graduation to the Dean. The Head also supports and evaluates the department's professors, balances advising loads, runs department meetings, and represents the department to the faculty. Matters beyond the department's scope — faculty-wide policy, appointing the Head, cross-department decisions — are escalated to the Dean.

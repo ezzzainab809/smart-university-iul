@@ -12,9 +12,7 @@ from app.models.course import Course
 from app.models.course_offered_season import CourseOfferedSeason
 from app.models.course_section import CourseSection
 from app.models.enrollment import StudentEnrollment
-from app.models.exam import Exam
-from app.models.semester import Semester
-from app.models.enums import EnrollmentStatus, ExamType, Grade, SemesterType
+from app.models.enums import EnrollmentStatus, Grade, SemesterType, format_semester
 from app.models.faculty_member import FacultyMember
 from app.models.professor import Professor
 from app.models.student import Student
@@ -77,7 +75,13 @@ async def get_professor_courses(
     professor_id: int,
     semester: SemesterType | None = None,
 ) -> list[Course]:
-    """Courses the professor is teaching in the current semester.
+    """Get courses taught by a professor, optionally filtered by semester."""
+    query = select(Course).where(Course.instructor_id == professor_id)
+    if semester:
+        query = query.where(Course.semester_offered == semester.value)
+    result = await db.execute(query)
+    # Course has lazy="joined" relationships; dedupe the joined rows.
+    return list(result.unique().scalars().all())
 
     'Teaching' means: the professor is the section's instructor in the current
     semester, OR they are the course's catalog default instructor and a
@@ -168,7 +172,7 @@ async def update_student_grade(
     result = await db.execute(
         select(StudentEnrollment).where(StudentEnrollment.id == enrollment_id)
     )
-    enrollment = result.scalar_one_or_none()
+    enrollment = result.unique().scalar_one_or_none()
     if not enrollment:
         raise NotFoundError("Enrollment not found")
 
@@ -227,48 +231,37 @@ async def get_student_academic_info(
 async def get_professor_schedule(
     db: AsyncSession,
     professor_id: int,
-    semester: SemesterType | None = None,
+    term: SemesterType,
+    year: int,
 ) -> list[dict]:
-    """Teaching schedule for the professor in the CURRENT semester.
-    The `semester` argument is accepted for backward compat but ignored."""
-    del semester
+    """Get teaching schedule for a professor in a given term + year.
+
+    Courses are filtered by the bare term (``courses.semester_offered`` is
+    term-only, e.g. 'Spring'); schedule rows are filtered by the year-qualified
+    label (``schedules.semester``, e.g. 'Spring 2026').
+    """
+    courses = await get_professor_courses(db, professor_id, term)
+
     from app.models.schedule import Schedule
 
-    current_sem = (await db.execute(
-        select(Semester).where(Semester.is_current == True)
-    )).unique().scalar_one_or_none()
-    if current_sem is None:
-        return []
-
-    # Schedules for all sections in the current semester where this
-    # professor is either the section instructor or the course's catalog
-    # instructor (matches the My Courses filter).
-    from sqlalchemy import or_
-    rows = await db.execute(
-        select(Schedule, Course)
-        .join(CourseSection, CourseSection.id == Schedule.section_id)
-        .join(Course, Course.id == CourseSection.course_id)
-        .where(CourseSection.semester_id == current_sem.id)
-        .where(
-            or_(
-                Course.instructor_id == professor_id,
-                CourseSection.instructor_id == professor_id,
-            )
-        )
-        .order_by(Schedule.day_of_week, Schedule.start_time)
-    )
-
+    semester_label = format_semester(term, year)
     schedules = []
-    for sched, course in rows.unique().all():
-        schedules.append({
-            "course_code": course.code,
-            "course_name": course.name,
-            "day_of_week": sched.day_of_week,
-            "start_time": str(sched.start_time),
-            "end_time": str(sched.end_time),
-            "room": sched.room,
-            "building": sched.building,
-        })
+    for course in courses:
+        course_schedules = await db.execute(
+            select(Schedule)
+            .where(Schedule.course_id == course.id)
+            .where(Schedule.semester == semester_label)
+        )
+        for sched in course_schedules.unique().scalars():
+            schedules.append({
+                "course_code": course.code,
+                "course_name": course.name,
+                "day_of_week": sched.day_of_week,
+                "start_time": str(sched.start_time),
+                "end_time": str(sched.end_time),
+                "room": sched.room,
+                "building": sched.building,
+            })
     return schedules
 
 async def get_professor_dashboard(db: AsyncSession, professor_id: int) -> dict:

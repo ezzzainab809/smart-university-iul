@@ -1,0 +1,155 @@
+{
+  "BUS101": {},
+  "BUS110": {},
+  "BUS120": {},
+  "BUS130": {},
+  "BUS210": {},
+  "BUS220": {},
+  "BUS230": {},
+  "BUS310": {},
+  "BUS320": {},
+  "BUS330": {},
+  "BUS400": {},
+  "CCE200": {
+    "circuits-electronics": 0.7,
+    "digital-logic": 1.0
+  },
+  "CCE210": {
+    "algorithms": 0.8,
+    "data-structures": 1.0
+  },
+  "CCE220": {
+    "computer-architecture": 1.0,
+    "digital-logic": 0.8,
+    "operating-systems": 0.6
+  },
+  "CCE230": {
+    "concurrency": 0.8,
+    "operating-systems": 1.0
+  },
+  "CCE240": {
+    "algorithms": 0.6,
+    "data-modeling": 0.8,
+    "databases": 1.0
+  },
+  "CCE250": {
+    "cybersecurity": 0.7,
+    "distributed-systems": 0.5,
+    "networking": 0.8
+  },
+  "CCE260": {
+    "object-oriented-design": 0.4,
+    "software-design": 0.4,
+    "software-engineering-process": 0.5,
+    "testing": 0.5
+  },
+  "CCE270": {
+    "algorithms": 0.6,
+    "machine-learning": 0.8
+  },
+  "CCE280": {
+    "programming": 0.8,
+    "software-design": 0.6,
+    "web-development": 1.0
+  },
+  "CCE290": {
+    "computer-architecture": 0.7,
+    "embedded-systems": 1.0,
+    "operating-systems": 0.5
+  },
+  "CCE300": {
+    "deep-learning": 1.0,
+    "machine-learning": 1.0
+  },
+  "CCE310": {
+    "cryptography": 0.8,
+    "cybersecurity": 1.0,
+    "networking": 0.5
+  },
+  "CCE400": {},
+  "CCE410": {},
+  "CS101": {
+    "programming": 1.0
+  },
+  "CS201": {
+    "object-oriented-design": 1.0,
+    "programming": 0.8
+  },
+  "CS210": {
+    "algorithms": 0.5,
+    "data-structures": 0.5,
+    "discrete-math": 1.0
+  },
+  "CS301": {
+    "algorithms": 1.0,
+    "data-structures": 0.8
+  },
+  "CS310": {
+    "algorithms": 0.5,
+    "discrete-math": 0.5,
+    "theory-of-computation": 1.0
+  },
+  "CS320": {
+    "data-modeling": 0.8,
+    "databases": 1.0,
+    "software-design": 0.6,
+    "testing": 0.4
+  },
+  "CS330": {
+    "object-oriented-design": 0.6,
+    "software-design": 0.8,
+    "software-engineering-process": 0.5,
+    "testing": 0.7
+  },
+  "CS400": {
+    "programming": 0.9,
+    "software-design": 0.7,
+    "software-engineering-process": 0.8,
+    "testing": 0.6,
+    "web-development": 0.5
+  },
+  "EE201": {
+    "circuits-electronics": 1.0,
+    "digital-logic": 0.5
+  },
+  "EE202": {},
+  "EE210": {},
+  "EE220": {
+    "calculus": 0.5,
+    "linear-algebra": 0.5,
+    "signals-systems": 1.0
+  },
+  "EE230": {},
+  "EE310": {
+    "circuits-electronics": 0.5,
+    "power-systems": 1.0,
+    "thermodynamics-mechanics": 0.3
+  },
+  "EE320": {
+    "control-systems": 1.0,
+    "digital-logic": 0.5,
+    "signals-systems": 0.5
+  },
+  "EE330": {},
+  "EE400": {},
+  "EE410": {},
+  "MATH201": {
+    "calculus": 1.0
+  },
+  "MATH202": {
+    "calculus": 1.0
+  },
+  "ME201": {},
+  "ME202": {},
+  "ME210": {
+    "thermodynamics-mechanics": 1.0
+  },
+  "ME220": {},
+  "ME230": {},
+  "ME310": {},
+  "ME320": {},
+  "ME330": {},
+  "ME400": {},
+  "ME410": {},
+  "PHYS201": {}
+}

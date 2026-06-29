@@ -206,6 +206,12 @@ async def similarity_search(
     # poisoned chunks before they ever reach the model.
     return content_guard.apply_cvts(results)
 
+    # CVTS (#3): drop poisoned / untrusted chunks before they reach generation.
+    from app.services.content_guard import apply_cvts
+
+    kept, _dropped = apply_cvts(results, settings.RAG_MIN_TRUST_TIER)
+    return kept
+
 
 
 async def delete_by_source(db: AsyncSession, source: str) -> int:

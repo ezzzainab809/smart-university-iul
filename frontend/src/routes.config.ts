@@ -42,8 +42,6 @@ const StudentChatPage = lazy(() => import('@/pages/student/chat-page'))
 const StudentSchedulePage = lazy(() => import('@/pages/student/schedule-page'))
 const StudentCoursesPage = lazy(() => import('@/pages/student/courses-page'))
 const DegreeProgressPage = lazy(() => import('@/pages/student/degree-progress-page'))
-const CoursePlannerPage = lazy(() => import('@/pages/student/course-planner-page'))
-const SkillsPage = lazy(() => import('@/pages/student/skills-page'))
 const StudentExamsPage = lazy(() => import('@/pages/student/exams-page'))
 const TranscriptPage = lazy(() => import('@/pages/student/transcript-page'))
 const FeesPage = lazy(() => import('@/pages/student/fees-page'))
@@ -163,8 +161,6 @@ export const routes: AppRoute[] = [
   // ---- Student-only ----
   { path: '/registration', component: RegistrationPage, permissions: ['student'], enabled: true },
   { path: '/progress', component: DegreeProgressPage, permissions: ['student'], enabled: true },
-  { path: '/planner', component: CoursePlannerPage, permissions: ['student'], enabled: true },
-  { path: '/skills', component: SkillsPage, permissions: ['student'], enabled: true },
   { path: '/transcript', component: TranscriptPage, permissions: ['student'], enabled: true },
   { path: '/fees', component: FeesPage, permissions: ['student'], enabled: true },
 

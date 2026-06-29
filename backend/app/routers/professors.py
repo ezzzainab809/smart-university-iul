@@ -2,18 +2,18 @@
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import chat_rate_limit
+from app.core.sse import sse_response
 from app.database import get_db
-from app.dependencies import get_current_professor
-from app.models.enums import Grade, SemesterType
+from app.dependencies import get_current_professor, get_current_user
+from app.models.enums import Grade, SemesterType, format_semester
 from app.models.professor import Professor
-from app.schemas.exam import (
-    ExamGradesPayload,
-    ProfessorExamCreate,
-    ProfessorExamUpdate,
-)
+from app.models.user import User
+from app.schemas.role_chat import RoleChatRequest, RoleChatResponse
+from app.services import role_agent_service
 from app.services.professor_service import (
     get_course_students,
     get_professor_courses,
@@ -25,6 +25,34 @@ from app.services.professor_service import (
 from app.services import professor_service
 
 router = APIRouter(prefix="/api/professors", tags=["Professors"])
+
+
+@router.post("/me/chat", response_model=RoleChatResponse, dependencies=[Depends(chat_rate_limit)])
+async def professor_chat(
+    data: RoleChatRequest,
+    _: Professor = Depends(get_current_professor),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Role-scoped AI assistant for the authenticated professor."""
+    result = await role_agent_service.process_role_message(
+        db, "professor", user, data.message, [m.model_dump() for m in data.history]
+    )
+    return RoleChatResponse(**result)
+
+
+@router.post("/me/chat/stream", dependencies=[Depends(chat_rate_limit)])
+async def professor_chat_stream(
+    data: RoleChatRequest,
+    _: Professor = Depends(get_current_professor),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Streaming (SSE) variant of the professor assistant."""
+    history = [m.model_dump() for m in data.history]
+    return sse_response(
+        role_agent_service.process_role_message_stream(db, "professor", user, data.message, history)
+    )
 
 
 @router.get("/me/profile")
@@ -118,98 +146,11 @@ async def get_student_academic_info_endpoint(
 
 @router.get("/me/schedule")
 async def get_professor_schedule_endpoint(
+    term: SemesterType = Query(..., description="Academic term, e.g. 'Spring'"),
+    year: int = Query(..., ge=2000, le=2100, description="Calendar year, e.g. 2026"),
     professor: Professor = Depends(get_current_professor),
     db: AsyncSession = Depends(get_db),
 ):
-    """Teaching schedule for the authenticated professor (current semester)."""
-    from sqlalchemy import select
-    from app.models.semester import Semester
-
-    current_sem = (await db.execute(
-        select(Semester).where(Semester.is_current == True)
-    )).unique().scalar_one_or_none()
-    schedule = await get_professor_schedule(db, professor.id, None)
-    return {
-        "semester": current_sem.name if current_sem else None,
-        "schedule": schedule,
-    }
-
-
-@router.get("/me/dashboard")
-async def get_professor_dashboard_endpoint(
-    professor: Professor = Depends(get_current_professor),
-    db: AsyncSession = Depends(get_db),
-):
-    """Everything the professor dashboard needs in one call."""
-    return await professor_service.get_professor_dashboard(db, professor.id)
-
-
-# ─── Exams ──────────────────────────────────────────────────────────────────
-
-@router.get("/me/exams")
-async def list_my_exams_endpoint(
-    professor: Professor = Depends(get_current_professor),
-    db: AsyncSession = Depends(get_db),
-):
-    """All exams for the professor's current-semester courses."""
-    return await professor_service.list_professor_exams(db, professor.id)
-
-
-@router.post("/me/exams")
-async def create_my_exam_endpoint(
-    data: ProfessorExamCreate,
-    professor: Professor = Depends(get_current_professor),
-    db: AsyncSession = Depends(get_db),
-):
-    """Schedule an exam for one of the professor's courses."""
-    return await professor_service.create_professor_exam(
-        db, professor.id, **data.model_dump()
-    )
-
-
-@router.put("/me/exams/{exam_id}")
-async def update_my_exam_endpoint(
-    exam_id: int,
-    data: ProfessorExamUpdate,
-    professor: Professor = Depends(get_current_professor),
-    db: AsyncSession = Depends(get_db),
-):
-    """Update an exam the professor owns."""
-    return await professor_service.update_professor_exam(
-        db, professor.id, exam_id, **data.model_dump(exclude_unset=True)
-    )
-
-
-@router.delete("/me/exams/{exam_id}")
-async def delete_my_exam_endpoint(
-    exam_id: int,
-    professor: Professor = Depends(get_current_professor),
-    db: AsyncSession = Depends(get_db),
-):
-    """Delete an exam the professor owns."""
-    await professor_service.delete_professor_exam(db, professor.id, exam_id)
-    return {"success": True}
-
-
-@router.get("/me/exams/{exam_id}/grades")
-async def get_exam_grade_sheet_endpoint(
-    exam_id: int,
-    professor: Professor = Depends(get_current_professor),
-    db: AsyncSession = Depends(get_db),
-):
-    """Roster + each student's current score for this exam's grade component."""
-    return await professor_service.get_exam_grade_sheet(db, professor.id, exam_id)
-
-
-@router.put("/me/exams/{exam_id}/grades")
-async def save_exam_grades_endpoint(
-    exam_id: int,
-    payload: ExamGradesPayload,
-    professor: Professor = Depends(get_current_professor),
-    db: AsyncSession = Depends(get_db),
-):
-    """Enter/update student scores for this exam (writes the mapped component)."""
-    entries = [g.model_dump() for g in payload.grades]
-    return await professor_service.save_exam_grades(
-        db, professor.id, exam_id, entries
-    )
+    """Get teaching schedule for the authenticated professor."""
+    schedule = await get_professor_schedule(db, professor.id, term, year)
+    return {"semester": format_semester(term, year), "schedule": schedule}

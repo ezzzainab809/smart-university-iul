@@ -14,6 +14,15 @@ def _strip_tz(v: datetime | None) -> datetime | None:
     return v
 
 
+class ScopedAnnouncementCreate(BaseModel):
+    """Body for dean/department-head announcement creation, where the scope
+    (faculty/department) is derived from the authenticated user, not the body."""
+
+    title: str
+    content: str
+    priority: Priority = "normal"
+
+
 class AnnouncementCreate(BaseModel):
     title: str
     content: str

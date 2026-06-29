@@ -5,9 +5,15 @@ from pydantic import BaseModel
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import chat_rate_limit
+from app.core.sse import sse_response
 from app.database import get_db
-from app.dependencies import get_current_dean
+from app.dependencies import get_current_dean, get_current_user
 from app.models.dean import Dean
+from app.models.user import User
+from app.schemas.announcement import ScopedAnnouncementCreate
+from app.schemas.role_chat import RoleChatRequest, RoleChatResponse
+from app.services import role_agent_service
 from app.services.dean_service import (
     assign_department_head,
     create_faculty_announcement,
@@ -18,6 +24,34 @@ from app.services.dean_service import (
 )
 
 router = APIRouter(prefix="/api/deans", tags=["Deans"])
+
+
+@router.post("/me/chat", response_model=RoleChatResponse, dependencies=[Depends(chat_rate_limit)])
+async def dean_chat(
+    data: RoleChatRequest,
+    _: Dean = Depends(get_current_dean),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Role-scoped AI assistant for the authenticated dean."""
+    result = await role_agent_service.process_role_message(
+        db, "dean", user, data.message, [m.model_dump() for m in data.history]
+    )
+    return RoleChatResponse(**result)
+
+
+@router.post("/me/chat/stream", dependencies=[Depends(chat_rate_limit)])
+async def dean_chat_stream(
+    data: RoleChatRequest,
+    _: Dean = Depends(get_current_dean),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Streaming (SSE) variant of the dean assistant."""
+    history = [m.model_dump() for m in data.history]
+    return sse_response(
+        role_agent_service.process_role_message_stream(db, "dean", user, data.message, history)
+    )
 
 
 @router.get("/me/profile")
@@ -113,24 +147,14 @@ async def promote_professor_to_head_endpoint(
 
 @router.post("/faculty/announcements")
 async def create_faculty_announcement_endpoint(
-    title: str,
-    content: str,
-    priority: str = "normal",
+    data: ScopedAnnouncementCreate,
     dean: Dean = Depends(get_current_dean),
     db: AsyncSession = Depends(get_db),
 ):
     """Create a faculty-level announcement."""
     return await create_faculty_announcement(
-        db, dean.faculty_id, title, content, priority
+        db, dean.faculty_id, data.title, data.content, data.priority
     )
-
-
-class CreateDepartmentRequest(BaseModel):
-    name: str
-    code: str
-    description: str | None = None
-    head_dept_head_id: int | None = None
-    head_professor_id: int | None = None
 
 
 @router.post("/faculty/departments")

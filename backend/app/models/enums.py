@@ -13,6 +13,16 @@ class SemesterType(str, Enum):
     WINTER = "Winter"
 
 
+def format_semester(term: "SemesterType", year: int) -> str:
+    """Canonical year-qualified semester label, e.g. (SPRING, 2026) -> 'Spring 2026'.
+
+    This is how ``schedules.semester`` and ``student_enrollments.semester`` are
+    stored, so API endpoints take a (term, year) pair and build this label to
+    query against. ``courses.semester_offered`` stores the bare term only.
+    """
+    return f"{term.value} {year}"
+
+
 class EnrollmentStatus(str, Enum):
     """Student enrollment status."""
     ENROLLED = "enrolled"

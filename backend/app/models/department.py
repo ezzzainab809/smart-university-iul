@@ -25,10 +25,9 @@ class Department(Base):
     contact_phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
 
     # Relationships
-    # These four collections are NOT eagerly loaded — loading a Department used
-    # to drag in every course/student/professor/degree_plan in that department
-    # (and each of those carried their own eager graph). No callsite reads them
-    # at the relationship level — code that needs them queries directly.
+    # lazy="select" on these collections: eager loading them turned every
+    # Department load into a cascade through the whole course/professor graph.
+    # Code that needs them eager-loads explicitly (selectinload).
     courses = relationship("Course", back_populates="department", lazy="select")
     students = relationship("Student", back_populates="department", lazy="select")
     degree_plans = relationship(

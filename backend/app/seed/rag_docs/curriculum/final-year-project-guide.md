@@ -1,0 +1,15 @@
+Final Year Project Guide — CCE400 and CCE410 Capstone Requirements
+
+The Final Year Project (FYP) is the capstone of the Computer and Communications Engineering degree. It spans two consecutive courses, CCE400 Final Year Project I in the Fall and CCE410 Final Year Project II in the Spring, each worth 3 credits. The FYP requires students to define and solve a substantial engineering problem under faculty supervision, demonstrating the skills accumulated across the program.
+
+Eligibility to start. A student may register for CCE400 only after completing its prerequisites, CCE300 Machine Learning and CCE310 Cybersecurity, which ensures the AI/ML and networking/security branches of the curriculum are complete. The student should also be in good academic standing and near the end of the degree. CCE410 may only be taken after passing CCE400, and the two parts must be done in consecutive Fall and Spring terms.
+
+CCE400 Final Year Project I (Fall). In the first part, the student identifies a real problem, conducts a literature and technology survey, defines clear objectives and requirements, and produces a system design and project plan. Deliverables typically include a problem statement, a background survey, a requirements specification, a proposed architecture, and a timeline. The emphasis is on framing the problem rigorously and designing a feasible solution, not yet on full implementation.
+
+CCE410 Final Year Project II (Spring). In the second part, the student implements the designed system, tests and evaluates it against the objectives, and prepares the final documentation and defense. Deliverables include a working system or prototype, an evaluation of results, a complete final report, and an oral defense before a faculty committee. The emphasis is on building, validating, and communicating the engineering work.
+
+Supervision. Each project is supervised by a faculty member from the department who guides the technical direction and meets with the student regularly. The Department Head coordinates supervisor assignments. Students should choose a topic aligned with a supervisor's expertise and their own specialization track, and maintain consistent progress meetings throughout both semesters.
+
+Assessment. The FYP is assessed on the quality of the problem definition and design (mostly in CCE400), the quality of implementation and evaluation (mostly in CCE410), the final report, and the oral defense. A committee evaluates the defense. Both courses must be passed for the degree; the capstone is a graduation requirement that cannot be waived.
+
+Good practice. Strong projects start from a genuine, well-scoped problem, survey existing solutions honestly, and define measurable objectives so success can be evaluated. Students should manage scope realistically across the two semesters, keep documentation current, use version control, and rehearse the defense. The University Assistant project itself is an example of an FYP that combines several CCE skill areas — software engineering, AI, security, and systems design — into one integrated capstone.

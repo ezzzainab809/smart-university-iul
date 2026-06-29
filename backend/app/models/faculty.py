@@ -20,10 +20,7 @@ class Faculty(Base):
     established_year: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
     # Relationships
-    # Not eagerly loaded — Faculty is joined from Department.faculty, and
-    # eager-loading departments/deans from there triggered a cascade across
-    # every department and dean in the faculty. No callsite reads these via
-    # the relationship; callers that need the list query directly.
+    # lazy="select": eager loading these cascaded back through Department -> courses.
     departments = relationship("Department", back_populates="faculty", lazy="select")
     deans = relationship("Dean", back_populates="faculty", lazy="select")
 

@@ -140,46 +140,6 @@ async def get_department_courses(
     )
     courses = list(result.unique().scalars().all())
 
-    # One pass over completed enrollments → per-course pass rate + avg grade.
-    completed_rows = (await db.execute(
-        select(
-            Course.id,
-            func.count(StudentEnrollment.id).label("n"),
-            func.sum(case((StudentEnrollment.grade != "F", 1), else_=0)).label("passed"),
-            func.avg(StudentEnrollment.total_grade).label("avg_grade"),
-        )
-        .join(CourseSection, CourseSection.course_id == Course.id)
-        .join(StudentEnrollment, StudentEnrollment.section_id == CourseSection.id)
-        .where(Course.department_id == department_id)
-        .where(StudentEnrollment.status == "completed")
-        .where(StudentEnrollment.grade.isnot(None))
-        .group_by(Course.id)
-    )).all()
-    completed_map: dict[int, dict] = {
-        cid: {
-            "n": int(n or 0),
-            "passed": int(passed or 0),
-            "avg_grade": float(avg) if avg is not None else None,
-        }
-        for cid, n, passed, avg in completed_rows
-    }
-
-    # Current-semester enrolment per course.
-    current_sem = (await db.execute(
-        select(Semester).where(Semester.is_current == True)
-    )).unique().scalar_one_or_none()
-    current_map: dict[int, int] = {}
-    if current_sem is not None:
-        cur_rows = (await db.execute(
-            select(Course.id, func.count(StudentEnrollment.id))
-            .join(CourseSection, CourseSection.course_id == Course.id)
-            .join(StudentEnrollment, StudentEnrollment.section_id == CourseSection.id)
-            .where(Course.department_id == department_id)
-            .where(CourseSection.semester_id == current_sem.id)
-            .group_by(Course.id)
-        )).all()
-        current_map = {cid: int(n) for cid, n in cur_rows}
-
     return [
         {
             "id": c.id,
@@ -378,36 +338,7 @@ async def get_department_students(
         .options(selectinload(Student.department))
         .where(Student.department_id == department_id)
     )
-    # .unique() needed because Student has eager-loaded collections elsewhere
-    # in the model — without it, SQLAlchemy refuses to materialize the rows.
     students = list(result.unique().scalars().all())
-
-    # Bulk at-risk computation: a student is at-risk if any enrollment of theirs
-    # has attendance < 75% OR total grade < 60. Single SQL pass via subquery.
-    att_pct_subq = (
-        select(
-            Attendance.enrollment_id.label("eid"),
-            (
-                func.sum(case((Attendance.status.in_(["present", "late"]), 1), else_=0))
-                * 100.0
-                / func.nullif(func.count(), 0)
-            ).label("pct"),
-        )
-        .group_by(Attendance.enrollment_id)
-        .subquery()
-    )
-    risk_rows = (await db.execute(
-        select(StudentEnrollment.student_id, StudentEnrollment.total_grade, att_pct_subq.c.pct)
-        .outerjoin(att_pct_subq, att_pct_subq.c.eid == StudentEnrollment.id)
-        .join(Student, Student.id == StudentEnrollment.student_id)
-        .where(Student.department_id == department_id)
-    )).all()
-    at_risk_set: set[int] = set()
-    for sid, total_grade, att_pct in risk_rows:
-        grade_risk = total_grade is not None and float(total_grade) < 60
-        att_risk  = att_pct      is not None and float(att_pct)     < 75
-        if grade_risk or att_risk:
-            at_risk_set.add(sid)
 
     students_data = []
     for s in students:
