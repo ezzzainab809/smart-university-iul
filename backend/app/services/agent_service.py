@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent_config import AGENT_TOOLS, SYSTEM_INSTRUCTIONS
 from app.config import settings
+from app.services import content_guard
 from app.services.function_executor import FunctionExecutor
 
 logger = logging.getLogger(__name__)
@@ -36,6 +37,16 @@ async def process_message(
         .replace("{{current_date}}", current_date_str)
         .replace("{{auth_status}}", auth_status)
     )
+
+    # Content guard: if the user message contains prompt-injection patterns,
+    # harden the system prompt with a guard note (we harden rather than block to
+    # avoid false-positive lockouts). Enforcement stays in deterministic code.
+    injection = content_guard.scan_for_injection(message)
+    if injection.is_suspicious:
+        logger.warning(
+            "Prompt-injection patterns in user message: %s", injection.patterns
+        )
+        system_prompt = system_prompt + "\n\n" + content_guard.INJECTION_GUARD_NOTE
 
     # Build messages: system + capped history + user message
     max_history = settings.AGENT_MAX_CONTEXT_TURNS * 2

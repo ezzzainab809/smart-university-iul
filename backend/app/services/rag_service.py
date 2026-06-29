@@ -15,6 +15,7 @@ from app.config import settings
 from app.core.exceptions import BadRequestError
 from app.core.redis import cache_get, cache_set
 from app.models.embedding import RagEmbedding
+from app.services import content_guard
 
 logger = logging.getLogger(__name__)
 
@@ -192,7 +193,7 @@ async def similarity_search(
     )
 
     rows = result.fetchall()
-    return [
+    results = [
         {
             "content": row[0],
             "source": row[1],
@@ -201,6 +202,9 @@ async def similarity_search(
         }
         for row in rows
     ]
+    # Content guard (CVTS): score each chunk's trust tier and drop untrusted /
+    # poisoned chunks before they ever reach the model.
+    return content_guard.apply_cvts(results)
 
 
 

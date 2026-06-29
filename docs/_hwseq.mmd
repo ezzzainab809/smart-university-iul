@@ -1,0 +1,49 @@
+%%{init: {'theme':'base','themeVariables': {'fontSize':'34px','primaryColor':'#f3e9da','primaryBorderColor':'#b8946c','primaryTextColor':'#1f2a38','lineColor':'#4a5568','signalColor':'#4a5568','signalTextColor':'#1f2a38','actorBkg':'#f3e9da','actorBorder':'#b8946c','actorTextColor':'#1f2a38','actorFontSize':'38px','noteBkgColor':'#eef1f4','noteBorderColor':'#4d6b80','noteTextColor':'#1f2a38','noteFontSize':'34px','messageFontSize':'34px','activationBkgColor':'#e7ecf1','activationBorderColor':'#4d6b80','labelBoxBkgColor':'#f1e4dd','labelBoxBorderColor':'#b06848','labelTextColor':'#1f2a38'}}}%%
+sequenceDiagram
+  autonumber
+  actor U as Student
+  participant K as ESP32-S3 Kiosk
+  participant API as FastAPI Backend
+  participant AG as HCF Agent
+  participant FW as Permission Firewall
+  participant AI as OpenAI
+
+  opt RFID authentication
+    U->>K: Tag university ID card
+    K->>K: RC522 reads UID (debounced)
+    K->>API: POST /api/auth/rfid {rfid_tag}
+    API->>API: authenticate_rfid, issue JWT (15 min)
+    API-->>K: 200 {access_token, role}
+    K->>API: GET /api/students/me/profile (Bearer)
+    API-->>K: {first_name, last_name}
+    Note over U,K: Robot face = happy, greet by name
+  end
+
+  opt Voice query
+    U->>K: Hold PTT and speak
+    K->>K: INMP441 -> I2S -> 16-bit PCM in PSRAM
+    U->>K: Release PTT (or 7 s max)
+    K->>K: Prepend 44-byte WAV header
+    K->>API: POST /api/voice/chat (WAV + session)
+
+    API->>AI: Whisper STT (WAV -> text)
+    AI-->>API: transcription
+    API->>AG: chat_service(chat_text, user, session)
+    AG->>AG: L3 router -> tool subset + scope
+    AG->>AI: chat completion (with routed tools)
+    AI-->>AG: tool call(s)
+    AG->>FW: enforce(role, tool, args)
+    FW-->>AG: allowed (scope-bound) or DENIED
+    AG->>AG: execute tool -> live DB query (L2)
+    AG->>AI: chat completion (tool results)
+    AI-->>AG: final answer
+    AG-->>API: response text (+ session_id)
+
+    API->>AI: TTS (text -> MP3)
+    AI-->>API: MP3 bytes
+    API-->>K: 200 audio/mpeg (+ transcript, session)
+    K->>K: ESP32Audio decodes MP3 -> I2S -> MAX98357A
+    K-->>U: Speak answer (face = speaking)
+  end
+
+  Note over U,API: On HTTP 401 -> clear auth, retry once on public

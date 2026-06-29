@@ -14,3 +14,10 @@ htmlcov/
 *.db
 *.sqlite3
 alembic/versions/*.pyc
+
+# regenerable / local — excluded from git
+docs/node_modules/
+_hw_src/
+_mmdc.log
+hardware/build/
+hardware/.pio/

@@ -1,0 +1,13 @@
+%%{init: {'theme':'base','flowchart':{'htmlLabels':true,'wrappingWidth':520},'themeVariables': {'fontSize':'26px','primaryColor':'#f3e9da','primaryBorderColor':'#b8946c','primaryTextColor':'#1f2a38','lineColor':'#4a5568','fontFamily':'Segoe UI, Arial, sans-serif'}}}%%
+flowchart TB
+  URL["<b>Shared URL</b><br/>e.g. /courses"]
+  RES{"<b>resolveRoute(path, roles)</b><br/>match by role + priority"}
+
+  URL --> RES
+  RES -->|student| P1["StudentCoursesPage"]
+  RES -->|professor| P2["ProfessorCoursesPage"]
+  RES -->|department_head| P3["HodCoursesPage"]
+  RES -->|admin| P4["CoursesAdminPage"]
+
+  style URL fill:#f1e4dd,stroke:#b06848,stroke-width:2px
+  style RES fill:#e7ecf1,stroke:#4d6b80,stroke-width:2px

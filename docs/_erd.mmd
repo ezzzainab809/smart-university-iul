@@ -1,0 +1,254 @@
+%%{init: {'layout':'elk','theme':'base','themeVariables': {'lineColor':'#4a5568','primaryColor':'#f3e9da','primaryBorderColor':'#b8946c','primaryTextColor':'#1f2a38'}}}%%
+erDiagram
+  USER ||--o| STUDENT : "is"
+  USER ||--o| FACULTY_MEMBER : "is"
+  FACULTY_MEMBER ||--o| PROFESSOR : "is"
+  FACULTY_MEMBER ||--o| DEAN : "is"
+  FACULTY_MEMBER ||--o| DEPARTMENT_HEAD : "is"
+
+  FACULTY ||--o{ DEPARTMENT : "has"
+  FACULTY ||--o{ DEAN : "led by"
+  DEPARTMENT ||--o| DEPARTMENT_HEAD : "headed by"
+  DEPARTMENT ||--o{ PROFESSOR : "employs"
+  DEPARTMENT ||--o{ STUDENT : "enrolls"
+  DEPARTMENT ||--o{ COURSE : "offers"
+  DEPARTMENT ||--o{ DEGREE_PLAN : "defines"
+  DEPARTMENT ||--o{ TUITION_FEE : "sets"
+
+  STUDENT ||--o{ STUDENT_ENROLLMENT : "registers"
+  STUDENT ||--o{ FINANCIAL_RECORD : "owes"
+  DEGREE_PLAN ||--o{ STUDENT : "followed by"
+
+  PROFESSOR ||--o{ COURSE : "teaches"
+  PROFESSOR ||--o{ COURSE_SECTION : "instructs"
+
+  COURSE ||--o{ COURSE_SECTION : "scheduled as"
+  COURSE ||--o{ COURSE_OFFERED_SEASON : "offered in"
+  COURSE ||--o{ PREREQUISITE : "requires"
+  COURSE ||--o{ DEGREE_PLAN_COURSE : "part of"
+  COURSE ||--o{ COURSE_MATERIAL : "has"
+  COURSE ||--o{ ANNOUNCEMENT : "about"
+
+  SEMESTER ||--o{ COURSE_SECTION : "holds"
+  SEMESTER ||--o{ FINANCIAL_RECORD : "billed in"
+
+  COURSE_SECTION ||--o{ STUDENT_ENROLLMENT : "has"
+  COURSE_SECTION ||--o{ SCHEDULE : "meets at"
+  COURSE_SECTION ||--o{ EXAM : "assessed by"
+
+  STUDENT_ENROLLMENT ||--o{ ATTENDANCE : "tracked by"
+  DEGREE_PLAN ||--o{ DEGREE_PLAN_COURSE : "lists"
+
+  USER ||--o{ ATTENDANCE : "records"
+  USER ||--o{ COURSE_MATERIAL : "uploads"
+  USER ||--o{ ANNOUNCEMENT : "posts"
+  USER ||--o{ CONVERSATION_LOG : "chats"
+
+  FACULTY ||--o{ ANNOUNCEMENT : "targets"
+  DEPARTMENT ||--o{ ANNOUNCEMENT : "targets"
+  FACULTY ||--o{ RAG_EMBEDDING : "scopes"
+  DEPARTMENT ||--o{ RAG_EMBEDDING : "scopes"
+
+  USER {
+    int id PK
+    string email UK
+    string hashed_password
+    string rfid_tag UK
+    bool is_admin
+    bool is_active
+  }
+  STUDENT {
+    int id PK
+    int user_id FK "UK"
+    int department_id FK
+    int degree_plan_id FK
+    string student_number UK
+    string first_name
+    string last_name
+    int enrollment_year
+    enum academic_status
+  }
+  FACULTY_MEMBER {
+    int id PK
+    int user_id FK "UK"
+    string employee_id UK
+    string first_name
+    string last_name
+    date hire_date
+  }
+  PROFESSOR {
+    int id PK
+    int faculty_member_id FK "UK"
+    int department_id FK
+    enum title
+    string specialization
+  }
+  DEAN {
+    int id PK
+    int faculty_member_id FK "UK"
+    int faculty_id FK
+    date term_start
+    date term_end
+  }
+  DEPARTMENT_HEAD {
+    int id PK
+    int faculty_member_id FK "UK"
+    int department_id FK
+    date term_start
+    date term_end
+  }
+  FACULTY {
+    int id PK
+    string name
+    string code UK
+    int established_year
+  }
+  DEPARTMENT {
+    int id PK
+    int faculty_id FK
+    int head_of_department_id FK
+    string name UK
+    string code UK
+    string building
+  }
+  COURSE {
+    int id PK
+    int department_id FK
+    int instructor_id FK
+    string code UK
+    string name
+    int credits
+    bool is_active
+  }
+  PREREQUISITE {
+    int id PK
+    int course_id FK
+    int prerequisite_course_id FK
+  }
+  COURSE_OFFERED_SEASON {
+    int id PK
+    int course_id FK
+    enum season
+  }
+  COURSE_SECTION {
+    int id PK
+    int course_id FK
+    int semester_id FK
+    int instructor_id FK
+    string section_code
+    int capacity
+    int enrolled_count
+  }
+  SEMESTER {
+    int id PK
+    string name UK
+    enum type
+    int year
+    bool is_current
+  }
+  STUDENT_ENROLLMENT {
+    int id PK
+    int student_id FK
+    int section_id FK
+    enum status
+    enum grade
+    decimal partial_grade
+    decimal final_grade
+    decimal total_grade
+  }
+  DEGREE_PLAN {
+    int id PK
+    int department_id FK
+    string name
+    int total_credits_required
+    int max_credits_per_semester
+  }
+  DEGREE_PLAN_COURSE {
+    int id PK
+    int degree_plan_id FK
+    int course_id FK
+    int semester_number
+    bool is_elective
+  }
+  SCHEDULE {
+    int id PK
+    int section_id FK
+    enum day_of_week
+    time start_time
+    time end_time
+    string room
+  }
+  EXAM {
+    int id PK
+    int section_id FK
+    enum exam_type
+    date exam_date
+    time start_time
+    string location
+  }
+  ATTENDANCE {
+    int id PK
+    int enrollment_id FK
+    int recorded_by_user_id FK
+    date session_date
+    string status
+  }
+  COURSE_MATERIAL {
+    int id PK
+    int course_id FK
+    int uploaded_by_user_id FK
+    string title
+    string filename
+    int size_bytes
+  }
+  FINANCIAL_RECORD {
+    int id PK
+    int student_id FK
+    int semester_id FK
+    decimal total_amount
+    decimal paid_amount
+    string status
+  }
+  TUITION_FEE {
+    int id PK
+    int department_id FK
+    string academic_year
+    decimal per_credit_fee
+  }
+  ANNOUNCEMENT {
+    int id PK
+    int faculty_id FK
+    int department_id FK
+    int course_id FK
+    int created_by_user_id FK
+    string title
+    array target_roles
+    string priority
+  }
+  CONVERSATION_LOG {
+    int id PK
+    int user_id FK
+    string session_id
+    string role
+    text content
+  }
+  RAG_EMBEDDING {
+    int id PK
+    int faculty_id FK
+    int department_id FK
+    text content
+    vector embedding
+    array target_roles
+  }
+  FAQ {
+    int id PK
+    text question
+    text answer
+    string category
+  }
+  CAMPUS_LOCATION {
+    int id PK
+    string name
+    string building
+    string location_type
+  }

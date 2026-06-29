@@ -1,0 +1,18 @@
+%%{init: {'theme':'base','flowchart':{'htmlLabels':true,'wrappingWidth':900},'themeVariables': {'fontSize':'26px','primaryColor':'#f3e9da','primaryBorderColor':'#b8946c','primaryTextColor':'#1f2a38','lineColor':'#4a5568','fontFamily':'Segoe UI, Arial, sans-serif'}}}%%
+flowchart TB
+  CL["<b>CLIENTS</b><br/>Web Application (React SPA)&nbsp;&nbsp;·&nbsp;&nbsp;Voice Kiosk (ESP32-S3)"]
+  API["<b>API LAYER — FastAPI Routers</b><br/>auth · students · professors · deans · admin<br/>chat · voice · rag · curriculum · competency · …"]
+  SVC["<b>SERVICE LAYER — Business Logic</b><br/>agent_service (HCF pipeline) · rag_service (retrieval)<br/>function_executor (tools / firewall) · voice_service (STT / TTS)<br/>content_guard · auth_service · domain services"]
+  MOD["<b>DATA LAYER — SQLAlchemy ORM Models</b><br/>User · Student · FacultyMember · Course · Section<br/>Enrollment · RagEmbedding · ConversationLog …"]
+  DB[("PostgreSQL + pgvector&nbsp;&nbsp;·&nbsp;&nbsp;27 tables")]
+  EXT["<b>EXTERNAL SERVICES</b><br/>OpenAI: GPT-4o-mini · embeddings · Whisper · TTS<br/>Google Cloud TTS&nbsp;&nbsp;·&nbsp;&nbsp;Redis (embedding cache)"]
+
+  CL ==> API
+  API ==> SVC
+  SVC ==> MOD
+  MOD ==> DB
+  SVC -. "external API calls" .-> EXT
+
+  style CL  fill:#f1e4dd,stroke:#b06848,stroke-width:2px
+  style DB  fill:#e7ecf1,stroke:#4d6b80,stroke-width:2px
+  style EXT fill:#eef3ec,stroke:#5a7d52,stroke-width:2px

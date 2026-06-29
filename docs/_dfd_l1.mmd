@@ -1,0 +1,80 @@
+%%{init: {'layout':'elk','theme':'base','flowchart': {'htmlLabels':true}, 'themeVariables': {'fontSize':'14px','lineColor':'#4a5568','edgeLabelBackground':'#ffffff'}}}%%
+flowchart TB
+  classDef entity   fill:#eef1f4,stroke:#4d6b80,stroke-width:1.5px,color:#1f2a38;
+  classDef process  fill:#f3e9da,stroke:#b8946c,stroke-width:1.5px,color:#1f2a38;
+  classDef store    fill:#e4ece6,stroke:#3f7355,stroke-width:1.5px,color:#1f2a38;
+  classDef external fill:#f1e4dd,stroke:#b06848,stroke-width:1.5px,color:#1f2a38;
+
+  U["User<br/>(by role)"]:::entity
+  OAI["OpenAI"]:::external
+  GT["Google TTS"]:::external
+
+  P1(("1.0<br/>Authenticate<br/>& authorize")):::process
+  P2(("2.0<br/>Course<br/>registration")):::process
+  P3(("3.0<br/>Academic<br/>management")):::process
+  P4(("4.0<br/>AI assistant<br/>(chat + RAG)")):::process
+  P5(("5.0<br/>Voice<br/>processing")):::process
+  P6(("6.0<br/>Announcements<br/>& knowledge base")):::process
+  P7(("7.0<br/>Administration")):::process
+
+  D1[("D1 Users & Profiles")]:::store
+  D2[("D2 Courses, Sections, Schedules")]:::store
+  D3[("D3 Enrollments & Grades")]:::store
+  D4[("D4 Attendance")]:::store
+  D5[("D5 Announcements")]:::store
+  D6[("D6 Knowledge Base (vectors)")]:::store
+  D7[("D7 Conversations")]:::store
+  D8[("D8 Financial Records")]:::store
+
+  %% Auth
+  U -->|credentials| P1
+  P1 -->|verify| D1
+  P1 -->|JWT, roles| U
+
+  %% Registration
+  U -->|course cart| P2
+  D2 -->|offerings, prerequisites| P2
+  D8 -->|financial hold| P2
+  P2 -->|enrolment| D3
+  P2 -->|confirmation| U
+
+  %% Academic management
+  U -->|grades, attendance, exams, materials| P3
+  P3 -->|grades| D3
+  P3 -->|attendance| D4
+  P3 -->|exams, materials| D2
+  P3 -->|rosters, summaries| U
+
+  %% AI assistant
+  U -->|question| P4
+  D7 -->|history| P4
+  P4 -->|save turn| D7
+  D6 -->|similar chunks| P4
+  D1 -->|profile data| P4
+  D3 -->|grades, GPA| P4
+  D2 -->|courses, exams| P4
+  D5 -->|announcements| P4
+  P4 -->|prompt, query| OAI
+  OAI -->|answer, embeddings| P4
+  P4 -->|answer + sources| U
+
+  %% Voice
+  U -->|speech / play request| P5
+  P5 -->|audio| OAI
+  OAI -->|transcript| P5
+  P5 -->|reply text| GT
+  GT -->|MP3 audio| P5
+  P5 -->|text in / out| P4
+  P5 -->|spoken reply| U
+
+  %% Announcements & knowledge base
+  U -->|post announcement, upload docs| P6
+  P6 -->|announcements| D5
+  P6 -->|embeddings| D6
+  P6 -->|confirmation| U
+
+  %% Administration
+  U -->|manage users / catalog| P7
+  P7 -->|users| D1
+  P7 -->|courses, sections, semesters| D2
+  P7 -->|result| U

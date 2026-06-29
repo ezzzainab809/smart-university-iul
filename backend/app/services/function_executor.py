@@ -12,6 +12,8 @@ from app.models.enums import Grade, SemesterType
 from app.models.professor import Professor
 from app.models.student import Student
 from app.services import (
+    competency_service,
+    curriculum_graph_service,
     dean_service,
     department_head_service,
     professor_service,
@@ -143,6 +145,36 @@ class FunctionExecutor:
         sid = self._require_student()
         result = await student_service.check_prerequisites(self.db, sid, args["course_code"])
         return {"success": True, "data": result}
+
+    async def _get_course_recommendations(self, args: dict) -> dict:
+        """Curriculum-graph: rank the student's eligible courses by degree
+        requirement + how many future courses each unlocks."""
+        sid = self._require_student()
+        top_n = int(args.get("top_n", 5))
+        data = await curriculum_graph_service.recommend_courses(self.db, sid, top_n)
+        return {"success": True, "data": data}
+
+    async def _get_graduation_plan(self, args: dict) -> dict:
+        """Curriculum-graph: prerequisite-respecting, credit-capped semester
+        plan of the student's remaining required courses."""
+        sid = self._require_student()
+        data = await curriculum_graph_service.min_semester_plan(self.db, sid)
+        return {"success": True, "data": data}
+
+    async def _get_prerequisite_tree(self, args: dict) -> dict:
+        """Curriculum-graph: direct + transitive prerequisites for a course
+        (catalog-level, not student-specific)."""
+        data = await curriculum_graph_service.prerequisite_tree(
+            self.db, args["course_code"]
+        )
+        return {"success": True, "data": data}
+
+    async def _get_competency_profile(self, args: dict) -> dict:
+        """Competency model: the student's per-domain skill fingerprint,
+        recommended specialization, and career alignment."""
+        sid = self._require_student()
+        data = await competency_service.compute_fingerprint(self.db, sid)
+        return {"success": True, "data": data}
 
     async def _register_for_course(self, args: dict) -> dict:
         sid = self._require_student()
@@ -697,7 +729,7 @@ class FunctionExecutor:
     async def _update_student_grade(self, args: dict) -> dict:
         pid = self._require_professor()
         grade = Grade(args["grade"])
-        enrollment = await professor_service.update_student_grade(self.db, args["enrollment_id"], grade)
+        enrollment = await professor_service.update_student_grade(self.db, args["enrollment_id"], grade, pid)
         return {
             "success": True,
             "data": {"enrollment_id": enrollment.id, "grade": enrollment.grade},
@@ -772,8 +804,12 @@ class FunctionExecutor:
 
     async def _assign_department_head(self, args: dict) -> dict:
         did = self._require_dean()
+        dean = await dean_service.get_dean_by_user_id(self.db, did)
+        # Scope-bound (Permission Firewall): a dean may only assign a head to a
+        # department within their own faculty.
         result = await dean_service.assign_department_head(
-            self.db, args["department_id"], args["dept_head_id"]
+            self.db, args["department_id"], args["dept_head_id"],
+            faculty_id=dean.faculty_id,
         )
         return {"success": True, "data": result}
 
@@ -798,6 +834,11 @@ class FunctionExecutor:
         "get_enrolled_courses": _get_enrolled_courses,
         "get_financial_summary": _get_financial_summary,
         "check_prerequisites": _check_prerequisites,
+        # Curriculum-graph functions
+        "get_course_recommendations": _get_course_recommendations,
+        "get_graduation_plan": _get_graduation_plan,
+        "get_prerequisite_tree": _get_prerequisite_tree,
+        "get_competency_profile": _get_competency_profile,
         # Registration WRITE tools intentionally disabled — chat-driven
         # registration was unreliable (LLM hallucinates section IDs and
         # tool-call errors), and the Registration page UI is the source of

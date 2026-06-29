@@ -7,7 +7,10 @@
       "Bash(python -c ':*)",
       "Bash(uvicorn app.main:app:*)",
       "WebFetch(domain:www.iul.edu.lb)",
-      "PowerShell($dir = \"c:\\\\Users\\\\user\\\\Documents\\\\GitHub\\\\smart-university\\\\frontend\\\\src\\\\assets\\\\iul\"; Move-Item -Force \"$dir\\\\_candidates\\\\c-18125425.jpg\" \"$dir\\\\campus-hero.jpg\"; Remove-Item -Force \"$dir\\\\graduate-portal.jpg\" -ErrorAction SilentlyContinue; Remove-Item -Recurse -Force \"$dir\\\\_candidates\"; Get-ChildItem \"$dir\\\\campus-hero.jpg\" | Select-Object Name,Length)"
+      "PowerShell($dir = \"c:\\\\Users\\\\user\\\\Documents\\\\GitHub\\\\smart-university\\\\frontend\\\\src\\\\assets\\\\iul\"; Move-Item -Force \"$dir\\\\_candidates\\\\c-18125425.jpg\" \"$dir\\\\campus-hero.jpg\"; Remove-Item -Force \"$dir\\\\graduate-portal.jpg\" -ErrorAction SilentlyContinue; Remove-Item -Recurse -Force \"$dir\\\\_candidates\"; Get-ChildItem \"$dir\\\\campus-hero.jpg\" | Select-Object Name,Length)",
+      "Bash(./node_modules/.bin/mmdc -i _fig_transformer.mmd -o _p2.png -b white -s 1 -p _pptr.json)",
+      "Bash(./node_modules/.bin/mmdc -i _fig_retrieval.mmd -o _p3.png -b white -s 1 -p _pptr.json)",
+      "Bash(node -e \"const f=require\\('fs'\\);for\\(const n of ['_p2.png','_p3.png']\\){const b=f.readFileSync\\(n\\);console.log\\(n,b.readUInt32BE\\(16\\)+'x'+b.readUInt32BE\\(20\\)\\);}\")"
     ]
   }
 }

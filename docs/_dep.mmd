@@ -1,0 +1,46 @@
+%%{init: {'theme':'base','flowchart': {'curve':'basis','nodeSpacing':70,'rankSpacing':95,'htmlLabels':true,'padding':14}, 'themeVariables': {'fontSize':'15px','fontFamily':'Segoe UI, Roboto, Arial, sans-serif','edgeLabelBackground':'#ffffff'}}}%%
+flowchart TB
+  classDef frontend fill:#e7ecf1,stroke:#2f3d4d,stroke-width:1.5px,color:#1f2a38;
+  classDef backend  fill:#f3e9da,stroke:#b8946c,stroke-width:1.5px,color:#1f2a38;
+  classDef db       fill:#e4ece6,stroke:#3f7355,stroke-width:1.5px,color:#1f2a38;
+  classDef external fill:#f1e4dd,stroke:#b06848,stroke-width:1.5px,color:#1f2a38;
+
+  subgraph CLIENT["«device» User Device"]
+    BR["<b>Web Browser</b><br/>React SPA (built bundle)<br/>JWT kept in storage"]:::frontend
+  end
+
+  subgraph WEB["«node» Static Web Host"]
+    SPA["<b>Nginx / static hosting</b><br/>serves index.html + JS / CSS"]:::frontend
+  end
+
+  subgraph APP["«container» Application Server — Docker"]
+    API["<b>Uvicorn + FastAPI</b><br/>Python 3.11, port 8000<br/>Alembic migrations, ffmpeg"]:::backend
+  end
+
+  subgraph DBN["«node» Database Server"]
+    PG[("<b>PostgreSQL</b> + pgvector<br/>port 5432")]:::db
+  end
+
+  subgraph CACHEN["«node» Cache Server"]
+    RDS[("<b>Redis</b><br/>port 6379")]:::db
+  end
+
+  subgraph CLOUD["«cloud» External AI Services"]
+    OAI["<b>OpenAI API</b><br/>Chat, Embeddings, Whisper, TTS"]:::external
+    GT["<b>Google Cloud</b><br/>Text-to-Speech"]:::external
+  end
+
+  BR -->|"HTTPS, load app"| SPA
+  BR -->|"HTTPS, REST /api<br/>Bearer JWT"| API
+  API -->|"TCP 5432, SQL (asyncpg)"| PG
+  API -->|"TCP 6379, cache"| RDS
+  API -->|"HTTPS"| OAI
+  API -->|"HTTPS, REST"| GT
+
+  linkStyle default stroke:#4a5568,stroke-width:1.2px
+  style CLIENT fill:#f7f9fb,stroke:#4d6b80,stroke-width:2px
+  style WEB    fill:#f7f9fb,stroke:#2f3d4d,stroke-width:2px
+  style APP    fill:#fbf6ee,stroke:#b8946c,stroke-width:2px
+  style DBN    fill:#f1f7f3,stroke:#3f7355,stroke-width:2px
+  style CACHEN fill:#f1f7f3,stroke:#3f7355,stroke-width:2px
+  style CLOUD  fill:#f9efe9,stroke:#b06848,stroke-width:2px

@@ -1,0 +1,235 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>Database Design</title>
+<style>
+  body{font-family:"Times New Roman",Georgia,serif;font-size:12pt;line-height:1.5;color:#111;max-width:900px;margin:24px auto;padding:0 16px;}
+  h1,h2,h3,h4{font-family:"Times New Roman",Georgia,serif;font-weight:bold;}
+  h1{font-size:18pt;} h2{font-size:15pt;margin-top:28px;} h3{font-size:13pt;margin-top:22px;}
+  table{border-collapse:collapse;width:100%;margin:8px 0 14px;font-size:9pt;line-height:1.2;}
+  th,td{border:1px solid #444;padding:2px 5px;text-align:left;vertical-align:top;}
+  th{background:#e9e9e9;font-weight:bold;}
+  code{font-family:Consolas,monospace;font-size:8.5pt;background:#f3f3f3;padding:0 2px;}
+  hr{border:none;border-top:1px solid #ccc;margin:24px 0;}
+  ul{margin:8px 0 16px;} li{margin:3px 0;}
+  p{margin:8px 0;}
+</style></head><body>
+<h1>3.x Database Design (Data Model)</h1>
+<p>The system is built on a single <strong>PostgreSQL</strong> database, extended with the <strong>pgvector</strong> extension so that the university's structured records and the document embeddings used by the AI assistant can live side by side in one engine. This consolidation is what makes Hybrid Context Fusion practical: a single query layer reaches both the relational data (students, courses, grades) and the semantic vector index. The database comprises 27 tables, presented below in five functional groups, followed by the relational schema (entity-relationship diagram) and a summary of the relationships between tables.</p>
+<p>For each table the design is described by its columns, data types, constraints, and the meaning of each field. The notation follows PostgreSQL/SQLAlchemy types (for example <code>String(255)</code>, <code>Numeric(10,2)</code>, <code>TIMESTAMP</code>, <code>vector(1536)</code>).</p>
+<hr>
+<h2>3.x.1 Identity and Roles</h2>
+<p>These tables store every person who can log in and the academic role(s) they hold. A single <code>users</code> row carries the login credentials; a person's academic identity is layered on top through <code>students</code> or <code>faculty_members</code>, and a staff member may simultaneously be a professor, department head, and/or dean.</p>
+<h3>users Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>email</td><td>String(255)</td><td>Unique, Not Null, Indexed</td><td>Login email address</td></tr><tr><td>hashed_password</td><td>String(255)</td><td>Not Null</td><td>Bcrypt-hashed password</td></tr><tr><td>is_admin</td><td>Boolean</td><td>Not Null, Default false</td><td>Whether the user is a system administrator</td></tr><tr><td>rfid_tag</td><td>String(100)</td><td>Unique, Nullable, Indexed</td><td>RFID card identifier used for kiosk login</td></tr><tr><td>is_active</td><td>Boolean</td><td>Not Null, Default true</td><td>Whether the account is active</td></tr><tr><td>created_at</td><td>TIMESTAMP</td><td>Default now()</td><td>Date/time the account was created</td></tr><tr><td>updated_at</td><td>TIMESTAMP</td><td>Default now(), On Update</td><td>Date/time the account was last updated</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Stores the login credentials and account status for every user (student, professor, department head, dean, or admin).</p>
+<h3>students Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>user_id</td><td>Integer</td><td>Foreign Key → users.id, Unique</td><td>Linked login account</td></tr><tr><td>student_number</td><td>String(50)</td><td>Unique, Indexed</td><td>Official university student number</td></tr><tr><td>first_name</td><td>String(100)</td><td>Not Null</td><td>Student first name</td></tr><tr><td>last_name</td><td>String(100)</td><td>Not Null</td><td>Student last name</td></tr><tr><td>department_id</td><td>Integer</td><td>Foreign Key → departments.id, Nullable</td><td>Student's department</td></tr><tr><td>degree_plan_id</td><td>Integer</td><td>Foreign Key → degree_plans.id, Nullable</td><td>Assigned degree plan</td></tr><tr><td>enrollment_year</td><td>Integer</td><td>Not Null</td><td>Year the student enrolled</td></tr><tr><td>academic_status</td><td>ENUM (active, on_leave, suspended, graduated, withdrawn)</td><td>Default active</td><td>Current academic standing</td></tr><tr><td>phone_number</td><td>String(50)</td><td>Nullable</td><td>Contact phone number</td></tr><tr><td>date_of_birth</td><td>Date</td><td>Nullable</td><td>Date of birth</td></tr><tr><td>expected_graduation_year</td><td>Integer</td><td>Nullable</td><td>Expected year of graduation</td></tr><tr><td>gender</td><td>ENUM (male, female)</td><td>Nullable</td><td>Student gender</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Stores student-specific information, additional to the login record in the users table.</p>
+<h3>faculty_members Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>user_id</td><td>Integer</td><td>Foreign Key → users.id, Unique</td><td>Linked login account</td></tr><tr><td>employee_id</td><td>String(50)</td><td>Unique</td><td>Staff employee number</td></tr><tr><td>first_name</td><td>String(100)</td><td>Not Null</td><td>Staff first name</td></tr><tr><td>last_name</td><td>String(100)</td><td>Not Null</td><td>Staff last name</td></tr><tr><td>office_location</td><td>String(200)</td><td>Nullable</td><td>Office location</td></tr><tr><td>office_hours</td><td>Text</td><td>Nullable</td><td>Office hours</td></tr><tr><td>phone_number</td><td>String(50)</td><td>Nullable</td><td>Contact phone number</td></tr><tr><td>contact_email</td><td>String(255)</td><td>Nullable</td><td>Public contact email</td></tr><tr><td>bio</td><td>Text</td><td>Nullable</td><td>Short biography</td></tr><tr><td>hire_date</td><td>Date</td><td>Nullable</td><td>Date hired</td></tr><tr><td>is_active</td><td>Boolean</td><td>Default true</td><td>Whether the staff member is active</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> A single shared identity record for any staff member, holding personal information once. The role tables (professors, deans, department_heads) attach to this row.</p>
+<h3>professors Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>faculty_member_id</td><td>Integer</td><td>Foreign Key → faculty_members.id, Unique</td><td>Linked staff identity</td></tr><tr><td>department_id</td><td>Integer</td><td>Foreign Key → departments.id</td><td>Department the professor belongs to</td></tr><tr><td>title</td><td>ENUM (Professor, Associate Professor, Assistant Professor, Lecturer, Adjunct Professor)</td><td>Default Lecturer</td><td>Academic title</td></tr><tr><td>specialization</td><td>String(200)</td><td>Nullable</td><td>Field of specialization</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Stores professor-specific fields; personal information is inherited from faculty_members.</p>
+<h3>deans Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>faculty_member_id</td><td>Integer</td><td>Foreign Key → faculty_members.id, Unique</td><td>Linked staff identity</td></tr><tr><td>faculty_id</td><td>Integer</td><td>Foreign Key → faculties.id</td><td>Faculty the dean leads</td></tr><tr><td>title</td><td>String(50)</td><td>Not Null</td><td>Title (e.g., Dean, Associate Dean)</td></tr><tr><td>appointment_date</td><td>Date</td><td>Not Null</td><td>Date of appointment</td></tr><tr><td>term_start</td><td>Date</td><td>Not Null</td><td>Start of the term</td></tr><tr><td>term_end</td><td>Date</td><td>Nullable</td><td>End of the term</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Stores dean-specific fields; personal information is inherited from faculty_members.</p>
+<h3>department_heads Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>faculty_member_id</td><td>Integer</td><td>Foreign Key → faculty_members.id, Unique</td><td>Linked staff identity</td></tr><tr><td>department_id</td><td>Integer</td><td>Foreign Key → departments.id</td><td>Department headed</td></tr><tr><td>title</td><td>String(50)</td><td>Not Null</td><td>Title (e.g., Department Head)</td></tr><tr><td>appointment_date</td><td>Date</td><td>Not Null</td><td>Date of appointment</td></tr><tr><td>term_start</td><td>Date</td><td>Not Null</td><td>Start of the term</td></tr><tr><td>term_end</td><td>Date</td><td>Nullable</td><td>End of the term</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Stores department-head-specific fields; personal information is inherited from faculty_members.</p>
+<hr>
+<h2>3.x.2 Academic Structure</h2>
+<p>These tables define the university's organisational and curricular structure: faculties and departments, the course catalogue and its prerequisites, the degree plans students follow, and the semesters and per-semester sections in which courses are actually offered.</p>
+<h3>faculties Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>name</td><td>String(100)</td><td>Not Null</td><td>Faculty name</td></tr><tr><td>code</td><td>String(20)</td><td>Unique</td><td>Short faculty code</td></tr><tr><td>description</td><td>Text</td><td>Nullable</td><td>Faculty description</td></tr><tr><td>established_year</td><td>Integer</td><td>Nullable</td><td>Year the faculty was established</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Represents a faculty (e.g., Faculty of Engineering), the top level of the academic hierarchy.</p>
+<h3>departments Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>name</td><td>String(200)</td><td>Unique</td><td>Department name</td></tr><tr><td>code</td><td>String(20)</td><td>Unique</td><td>Short department code</td></tr><tr><td>description</td><td>Text</td><td>Nullable</td><td>Department description</td></tr><tr><td>about</td><td>Text</td><td>Nullable</td><td>Extended "about" text</td></tr><tr><td>head_of_department_id</td><td>Integer</td><td>Foreign Key → department_heads.id, Nullable</td><td>Current department head</td></tr><tr><td>faculty_id</td><td>Integer</td><td>Foreign Key → faculties.id, Nullable</td><td>Parent faculty</td></tr><tr><td>building</td><td>String(200)</td><td>Nullable</td><td>Building location</td></tr><tr><td>contact_email</td><td>String(255)</td><td>Nullable</td><td>Department contact email</td></tr><tr><td>contact_phone</td><td>String(50)</td><td>Nullable</td><td>Department contact phone</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Represents a department, which belongs to a faculty and groups courses, students, and staff.</p>
+<h3>courses Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>code</td><td>String(20)</td><td>Unique, Indexed</td><td>Course code (e.g., CCE400)</td></tr><tr><td>name</td><td>String(200)</td><td>Not Null</td><td>Course name</td></tr><tr><td>description</td><td>Text</td><td>Nullable</td><td>Course description</td></tr><tr><td>credits</td><td>Integer</td><td>Not Null</td><td>Credit hours</td></tr><tr><td>department_id</td><td>Integer</td><td>Foreign Key → departments.id</td><td>Owning department</td></tr><tr><td>instructor_id</td><td>Integer</td><td>Foreign Key → professors.id, Nullable</td><td>Default instructor</td></tr><tr><td>is_active</td><td>Boolean</td><td>Default true</td><td>Whether the course is active</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Stores the course catalogue — one row per course offered by the university.</p>
+<h3>prerequisites Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>course_id</td><td>Integer</td><td>Foreign Key → courses.id</td><td>The course that has the prerequisite</td></tr><tr><td>prerequisite_course_id</td><td>Integer</td><td>Foreign Key → courses.id</td><td>The course that must be completed first</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Encodes the prerequisite relationships between courses; this table is read as the directed graph that drives the curriculum-graph features.</p>
+<h3>course_sections Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>course_id</td><td>Integer</td><td>Foreign Key → courses.id, Indexed</td><td>The course being offered</td></tr><tr><td>semester_id</td><td>Integer</td><td>Foreign Key → semesters.id, Indexed</td><td>The semester of the offering</td></tr><tr><td>section_code</td><td>String(10)</td><td>Not Null</td><td>Section code (e.g., A, B)</td></tr><tr><td>instructor_id</td><td>Integer</td><td>Foreign Key → professors.id, Nullable</td><td>Section instructor</td></tr><tr><td>capacity</td><td>Integer</td><td>Default 40</td><td>Maximum seats</td></tr><tr><td>enrolled_count</td><td>Integer</td><td>Default 0</td><td>Current number enrolled</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> A specific offering of a course in a given semester. Unique on (course_id, semester_id, section_code).</p>
+<h3>course_offered_seasons Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>course_id</td><td>Integer</td><td>Foreign Key → courses.id, Indexed</td><td>The course</td></tr><tr><td>season</td><td>ENUM (Fall, Spring, Summer, Winter)</td><td>Not Null</td><td>A season in which the course is normally offered</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Lists the seasons in which a course is normally offered. Unique on (course_id, season).</p>
+<h3>semesters Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>name</td><td>String(50)</td><td>Unique, Indexed</td><td>Semester name (e.g., Fall 2025)</td></tr><tr><td>type</td><td>ENUM (Fall, Spring, Summer, Winter)</td><td>Not Null</td><td>Semester type</td></tr><tr><td>year</td><td>Integer</td><td>Not Null</td><td>Academic year</td></tr><tr><td>start_date</td><td>Date</td><td>Not Null</td><td>Semester start date</td></tr><tr><td>end_date</td><td>Date</td><td>Not Null</td><td>Semester end date</td></tr><tr><td>registration_opens_at</td><td>TIMESTAMP (with time zone)</td><td>Not Null</td><td>When registration opens</td></tr><tr><td>registration_closes_at</td><td>TIMESTAMP (with time zone)</td><td>Not Null</td><td>When registration closes</td></tr><tr><td>add_drop_closes_at</td><td>TIMESTAMP (with time zone)</td><td>Not Null</td><td>When the add/drop window closes</td></tr><tr><td>is_current</td><td>Boolean</td><td>Default false</td><td>Marks the active semester (at most one)</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Defines each academic semester and its registration windows. A partial unique index guarantees at most one current semester.</p>
+<h3>degree_plans Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>name</td><td>String(200)</td><td>Not Null</td><td>Degree plan name</td></tr><tr><td>department_id</td><td>Integer</td><td>Foreign Key → departments.id</td><td>Owning department</td></tr><tr><td>total_credits_required</td><td>Integer</td><td>Not Null</td><td>Credits required to graduate</td></tr><tr><td>total_semesters</td><td>Integer</td><td>Nullable</td><td>Expected number of semesters</td></tr><tr><td>max_credits_per_semester</td><td>Integer</td><td>Default 21</td><td>Maximum credits allowed per semester</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Defines a degree programme and its graduation requirements.</p>
+<h3>degree_plan_courses Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>degree_plan_id</td><td>Integer</td><td>Foreign Key → degree_plans.id</td><td>The degree plan</td></tr><tr><td>course_id</td><td>Integer</td><td>Foreign Key → courses.id</td><td>A required/elective course</td></tr><tr><td>semester_number</td><td>Integer</td><td>Nullable</td><td>Recommended semester for the course</td></tr><tr><td>is_elective</td><td>Boolean</td><td>Default false</td><td>Whether the course is an elective</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> The list of courses that make up a degree plan, with their recommended sequence.</p>
+<hr>
+<h2>3.x.3 Enrollment and Records</h2>
+<p>These tables capture the student's academic activity: the sections they enrol in, the grades and attendance recorded against each enrolment, scheduled exams, class timetables, and financial records.</p>
+<h3>student_enrollments Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>student_id</td><td>Integer</td><td>Foreign Key → students.id</td><td>The enrolled student</td></tr><tr><td>section_id</td><td>Integer</td><td>Foreign Key → course_sections.id, Indexed</td><td>The section enrolled in</td></tr><tr><td>grade</td><td>ENUM (A+, A, …, F, I, W)</td><td>Nullable</td><td>Final letter grade</td></tr><tr><td>status</td><td>ENUM (enrolled, completed, withdrawn, failed, in_progress)</td><td>Default enrolled</td><td>Enrolment status</td></tr><tr><td>enrolled_at</td><td>TIMESTAMP</td><td>Default now()</td><td>When the enrolment was created</td></tr><tr><td>partial_grade</td><td>Numeric(4,2)</td><td>Nullable</td><td>Midterm/coursework component</td></tr><tr><td>attendance_grade</td><td>Numeric(4,2)</td><td>Nullable</td><td>Attendance component</td></tr><tr><td>final_grade</td><td>Numeric(4,2)</td><td>Nullable</td><td>Final-exam component</td></tr><tr><td>total_grade</td><td>Numeric(5,2)</td><td>Computed (generated)</td><td>Automatically computed total of the components</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> One record per student per course section, holding the grade components and final grade. The total_grade is generated automatically by the database from the component columns.</p>
+<h3>attendance Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>enrollment_id</td><td>Integer</td><td>Foreign Key → student_enrollments.id, Indexed</td><td>The enrolment</td></tr><tr><td>session_date</td><td>Date</td><td>Indexed</td><td>Date of the class session</td></tr><tr><td>status</td><td>String(20)</td><td>Default present</td><td>present / absent / late / excused</td></tr><tr><td>notes</td><td>String(500)</td><td>Nullable</td><td>Optional notes</td></tr><tr><td>recorded_at</td><td>TIMESTAMP</td><td>Default now()</td><td>When the record was created</td></tr><tr><td>recorded_by_user_id</td><td>Integer</td><td>Foreign Key → users.id, Nullable</td><td>Who recorded the attendance</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> One attendance record per enrolment per session date. Unique on (enrollment_id, session_date).</p>
+<h3>exams Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>section_id</td><td>Integer</td><td>Foreign Key → course_sections.id, Indexed</td><td>The section the exam belongs to</td></tr><tr><td>exam_type</td><td>ENUM (midterm, final, quiz, practical)</td><td>Not Null</td><td>Type of exam</td></tr><tr><td>exam_date</td><td>Date</td><td>Not Null</td><td>Exam date</td></tr><tr><td>start_time</td><td>Time</td><td>Not Null</td><td>Start time</td></tr><tr><td>end_time</td><td>Time</td><td>Not Null</td><td>End time</td></tr><tr><td>location</td><td>String(200)</td><td>Nullable</td><td>Exam location</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Stores scheduled exams for course sections.</p>
+<h3>schedules Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>section_id</td><td>Integer</td><td>Foreign Key → course_sections.id, Indexed</td><td>The section</td></tr><tr><td>instructor_name</td><td>String(200)</td><td>Nullable</td><td>Instructor name shown on the timetable</td></tr><tr><td>day_of_week</td><td>ENUM (Monday … Sunday)</td><td>Not Null</td><td>Day of the class</td></tr><tr><td>start_time</td><td>Time</td><td>Not Null</td><td>Start time</td></tr><tr><td>end_time</td><td>Time</td><td>Not Null</td><td>End time</td></tr><tr><td>room</td><td>String(50)</td><td>Nullable</td><td>Room</td></tr><tr><td>building</td><td>String(200)</td><td>Nullable</td><td>Building</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Weekly timetable entries for each course section.</p>
+<h3>tuition_fees Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>department_id</td><td>Integer</td><td>Foreign Key → departments.id</td><td>The department the fee applies to</td></tr><tr><td>academic_year</td><td>String(20)</td><td>Not Null</td><td>Academic year (e.g., 2025-2026)</td></tr><tr><td>per_credit_fee</td><td>Numeric(10,2)</td><td>Not Null</td><td>Fee per credit hour</td></tr><tr><td>registration_fee</td><td>Numeric(10,2)</td><td>Default 0</td><td>Flat registration fee</td></tr><tr><td>description</td><td>Text</td><td>Nullable</td><td>Notes</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Stores the tuition rates per department and academic year.</p>
+<h3>financial_records Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>student_id</td><td>Integer</td><td>Foreign Key → students.id</td><td>The student</td></tr><tr><td>semester_id</td><td>Integer</td><td>Foreign Key → semesters.id, Indexed</td><td>The semester billed</td></tr><tr><td>total_amount</td><td>Numeric(10,2)</td><td>Not Null</td><td>Total amount due</td></tr><tr><td>paid_amount</td><td>Numeric(10,2)</td><td>Default 0</td><td>Amount paid</td></tr><tr><td>due_date</td><td>Date</td><td>Nullable</td><td>Payment due date</td></tr><tr><td>status</td><td>String(20)</td><td>Default pending</td><td>paid / pending / overdue</td></tr><tr><td>payment_date</td><td>TIMESTAMP</td><td>Nullable</td><td>When payment was made</td></tr><tr><td>created_at</td><td>TIMESTAMP</td><td>Default now()</td><td>When the record was created</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Tracks each student's tuition charges and payment status per semester.</p>
+<h3>course_materials Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>course_id</td><td>Integer</td><td>Foreign Key → courses.id, Indexed</td><td>The course the material belongs to</td></tr><tr><td>title</td><td>String(200)</td><td>Not Null</td><td>Material title</td></tr><tr><td>description</td><td>Text</td><td>Nullable</td><td>Description</td></tr><tr><td>filename</td><td>String(255)</td><td>Not Null</td><td>Original file name</td></tr><tr><td>content_type</td><td>String(100)</td><td>Default application/pdf</td><td>MIME type</td></tr><tr><td>size_bytes</td><td>Integer</td><td>Not Null</td><td>File size in bytes</td></tr><tr><td>data</td><td>BYTEA</td><td>Not Null</td><td>The binary file content (PDF)</td></tr><tr><td>uploaded_by_user_id</td><td>Integer</td><td>Foreign Key → users.id, Nullable</td><td>Who uploaded the file</td></tr><tr><td>uploaded_at</td><td>TIMESTAMP</td><td>Default now()</td><td>Upload time</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Stores PDF course materials uploaded by professors, kept directly in the database as binary data.</p>
+<hr>
+<h2>3.x.4 Knowledge Base and Retrieval (RAG)</h2>
+<p>These tables hold the institutional knowledge that grounds the AI assistant: the embedded document chunks searched by semantic similarity, and the FAQ and campus location records.</p>
+<h3>rag_embeddings Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>content</td><td>Text</td><td>Not Null</td><td>The chunk of source text</td></tr><tr><td>embedding</td><td>vector(1536)</td><td>HNSW index (cosine)</td><td>Semantic embedding of the chunk</td></tr><tr><td>source_document</td><td>String(500)</td><td>Indexed</td><td>Name of the source document</td></tr><tr><td>chunk_index</td><td>Integer</td><td>Not Null</td><td>Position of the chunk within the document</td></tr><tr><td>metadata</td><td>JSONB</td><td>Default {}</td><td>Extra metadata, including the content-trust tier (CVTS)</td></tr><tr><td>created_at</td><td>TIMESTAMP</td><td>Default now()</td><td>When the chunk was indexed</td></tr><tr><td>target_roles</td><td>ENUM[] (userrole array)</td><td>Not Null, Default {}</td><td>Roles permitted to retrieve this chunk</td></tr><tr><td>faculty_id</td><td>Integer</td><td>Foreign Key → faculties.id, Nullable</td><td>Faculty visibility scope</td></tr><tr><td>department_id</td><td>Integer</td><td>Foreign Key → departments.id, Nullable</td><td>Department visibility scope</td></tr><tr><td>target_year</td><td>Integer</td><td>Nullable</td><td>Year-of-study visibility scope</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Stores document chunks together with their 1536-dimension embedding vector, indexed with pgvector's HNSW index for fast cosine-similarity search. The role/faculty/department/year columns implement the retrieval-time access control of the Permission Firewall.</p>
+<h3>faqs Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>question</td><td>Text</td><td>Not Null</td><td>The question</td></tr><tr><td>answer</td><td>Text</td><td>Not Null</td><td>The answer</td></tr><tr><td>category</td><td>String(100)</td><td>Not Null</td><td>FAQ category</td></tr><tr><td>is_active</td><td>Boolean</td><td>Default true</td><td>Whether the FAQ is shown</td></tr><tr><td>created_at</td><td>TIMESTAMP</td><td>Default now()</td><td>When the FAQ was created</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Stores frequently asked questions and answers used by the assistant and the public site.</p>
+<h3>campus_locations Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>name</td><td>String(200)</td><td>Not Null</td><td>Location name</td></tr><tr><td>building</td><td>String(200)</td><td>Nullable</td><td>Building</td></tr><tr><td>floor</td><td>String(20)</td><td>Nullable</td><td>Floor</td></tr><tr><td>room_number</td><td>String(50)</td><td>Nullable</td><td>Room number</td></tr><tr><td>location_type</td><td>String(50)</td><td>Not Null</td><td>lab / library / office / cafeteria / lecture_hall / other</td></tr><tr><td>description</td><td>Text</td><td>Nullable</td><td>Description</td></tr><tr><td>directions_text</td><td>Text</td><td>Nullable</td><td>Wayfinding directions</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Stores campus places so the assistant can answer "where is …" questions.</p>
+<hr>
+<h2>3.x.5 Conversation and Communication</h2>
+<p>These tables store the assistant's conversation history and the institutional announcements broadcast to scoped audiences.</p>
+<h3>conversation_logs Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>user_id</td><td>Integer</td><td>Foreign Key → users.id</td><td>The user in the conversation</td></tr><tr><td>session_id</td><td>String(50)</td><td>Indexed</td><td>Conversation session identifier</td></tr><tr><td>role</td><td>String(20)</td><td>Not Null</td><td>user / assistant</td></tr><tr><td>content</td><td>Text</td><td>Not Null</td><td>The message text</td></tr><tr><td>created_at</td><td>TIMESTAMP</td><td>Default now()</td><td>When the message was sent</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Stores each message of every AI conversation, enabling multi-turn context and history.</p>
+<h3>announcements Table</h3>
+<table>
+<thead><tr><th>Column Name</th><th>Data Type</th><th>Constraints</th><th>Description</th></tr></thead>
+<tbody><tr><td>id</td><td>Integer</td><td>Primary Key</td><td>Unique identifier</td></tr><tr><td>title</td><td>String(300)</td><td>Not Null</td><td>Announcement title</td></tr><tr><td>content</td><td>Text</td><td>Not Null</td><td>Announcement body</td></tr><tr><td>target_roles</td><td>ENUM[] (userrole array)</td><td>Not Null, Default {}</td><td>Roles the announcement targets</td></tr><tr><td>faculty_id</td><td>Integer</td><td>Foreign Key → faculties.id, Nullable</td><td>Faculty scope</td></tr><tr><td>department_id</td><td>Integer</td><td>Foreign Key → departments.id, Nullable</td><td>Department scope</td></tr><tr><td>course_id</td><td>Integer</td><td>Foreign Key → courses.id, Nullable</td><td>Course scope</td></tr><tr><td>target_year</td><td>Integer</td><td>Nullable</td><td>Year-of-study scope</td></tr><tr><td>created_by_user_id</td><td>Integer</td><td>Foreign Key → users.id, Nullable</td><td>Author</td></tr><tr><td>priority</td><td>String(20)</td><td>Default normal</td><td>low / normal / high</td></tr><tr><td>is_active</td><td>Boolean</td><td>Default true</td><td>Whether the announcement is shown</td></tr><tr><td>created_at</td><td>TIMESTAMP</td><td>Default now()</td><td>When created</td></tr><tr><td>expires_at</td><td>TIMESTAMP</td><td>Nullable</td><td>When the announcement expires</td></tr></tbody>
+</table>
+<p><strong>Description:</strong> Stores announcements with audience-scoping columns, so each announcement is shown only to the intended roles, faculty, department, course, or year.</p>
+<hr>
+<h2>3.x.6 Relational Schema</h2>
+<p>The relational schema (entity-relationship diagram) below illustrates the tables, their attributes, and the relationships between them. The principal relationships are summarised afterwards.</p>
+<p><strong>[Insert your ERD figure here — e.g., Figure 3.x: Entity-Relationship Diagram]</strong></p>
+<ul>
+<li><strong>students</strong> (many) reference <strong>users</strong> (one) via <code>user_id</code> — one user account corresponds to one student profile (One-to-One).</li>
+<li><strong>students</strong> (many) reference <strong>departments</strong> (one) via <code>department_id</code> — one department can have many students (One-to-Many).</li>
+<li><strong>students</strong> (many) reference <strong>degree_plans</strong> (one) via <code>degree_plan_id</code> — one degree plan can be followed by many students (One-to-Many).</li>
+<li><strong>faculty_members</strong> (many) reference <strong>users</strong> (one) via <code>user_id</code> — one user account corresponds to one staff identity (One-to-One).</li>
+<li><strong>professors / deans / department_heads</strong> (one each) reference <strong>faculty_members</strong> (one) via <code>faculty_member_id</code> — a staff identity can hold each role at most once (One-to-One).</li>
+<li><strong>professors</strong> (many) reference <strong>departments</strong> (one) via <code>department_id</code> — one department can have many professors (One-to-Many).</li>
+<li><strong>deans</strong> (many) reference <strong>faculties</strong> (one) via <code>faculty_id</code> — one faculty can have many deans over time (One-to-Many).</li>
+<li><strong>department_heads</strong> (many) reference <strong>departments</strong> (one) via <code>department_id</code> — one department can have many heads over time (One-to-Many).</li>
+<li><strong>departments</strong> (many) reference <strong>faculties</strong> (one) via <code>faculty_id</code> — one faculty can have many departments (One-to-Many).</li>
+<li><strong>departments</strong> (one) reference <strong>department_heads</strong> (one) via <code>head_of_department_id</code> — a department has one current head (One-to-One).</li>
+<li><strong>courses</strong> (many) reference <strong>departments</strong> (one) via <code>department_id</code> — one department can offer many courses (One-to-Many).</li>
+<li><strong>courses</strong> (many) reference <strong>professors</strong> (one) via <code>instructor_id</code> — one professor can teach many courses (One-to-Many).</li>
+<li><strong>prerequisites</strong> (many) reference <strong>courses</strong> (one) via <code>course_id</code> and <code>prerequisite_course_id</code> — a course can have many prerequisites and be a prerequisite for many others (self-referential, Many-to-Many).</li>
+<li><strong>course_sections</strong> (many) reference <strong>courses</strong> (one) via <code>course_id</code> — one course can have many sections (One-to-Many).</li>
+<li><strong>course_sections</strong> (many) reference <strong>semesters</strong> (one) via <code>semester_id</code> — one semester can have many sections (One-to-Many).</li>
+<li><strong>course_sections</strong> (many) reference <strong>professors</strong> (one) via <code>instructor_id</code> — one professor can teach many sections (One-to-Many).</li>
+<li><strong>course_offered_seasons</strong> (many) reference <strong>courses</strong> (one) via <code>course_id</code> — one course can be offered in many seasons (One-to-Many).</li>
+<li><strong>degree_plans</strong> (many) reference <strong>departments</strong> (one) via <code>department_id</code> — one department can have many degree plans (One-to-Many).</li>
+<li><strong>degree_plan_courses</strong> (many) reference <strong>degree_plans</strong> (one) via <code>degree_plan_id</code> — one degree plan contains many courses (One-to-Many).</li>
+<li><strong>degree_plan_courses</strong> (many) reference <strong>courses</strong> (one) via <code>course_id</code> — one course can appear in many degree plans (One-to-Many).</li>
+<li><strong>student_enrollments</strong> (many) reference <strong>students</strong> (one) via <code>student_id</code> — one student can have many enrollments (One-to-Many).</li>
+<li><strong>student_enrollments</strong> (many) reference <strong>course_sections</strong> (one) via <code>section_id</code> — one section can have many enrollments (One-to-Many).</li>
+<li><strong>attendance</strong> (many) reference <strong>student_enrollments</strong> (one) via <code>enrollment_id</code> — one enrolment can have many attendance records (One-to-Many).</li>
+<li><strong>attendance</strong> (many) reference <strong>users</strong> (one) via <code>recorded_by_user_id</code> — one user can record many attendance entries (One-to-Many).</li>
+<li><strong>exams</strong> (many) reference <strong>course_sections</strong> (one) via <code>section_id</code> — one section can have many exams (One-to-Many).</li>
+<li><strong>schedules</strong> (many) reference <strong>course_sections</strong> (one) via <code>section_id</code> — one section can have many timetable entries (One-to-Many).</li>
+<li><strong>tuition_fees</strong> (many) reference <strong>departments</strong> (one) via <code>department_id</code> — one department can have many fee records (One-to-Many).</li>
+<li><strong>financial_records</strong> (many) reference <strong>students</strong> (one) via <code>student_id</code> — one student can have many financial records (One-to-Many).</li>
+<li><strong>financial_records</strong> (many) reference <strong>semesters</strong> (one) via <code>semester_id</code> — one semester can have many financial records (One-to-Many).</li>
+<li><strong>course_materials</strong> (many) reference <strong>courses</strong> (one) via <code>course_id</code> — one course can have many materials (One-to-Many).</li>
+<li><strong>course_materials</strong> (many) reference <strong>users</strong> (one) via <code>uploaded_by_user_id</code> — one user can upload many materials (One-to-Many).</li>
+<li><strong>rag_embeddings</strong> (many) reference <strong>faculties / departments</strong> (one) via <code>faculty_id</code> / <code>department_id</code> — embeddings may be scoped to a faculty or department (One-to-Many, optional).</li>
+<li><strong>conversation_logs</strong> (many) reference <strong>users</strong> (one) via <code>user_id</code> — one user can have many conversation messages (One-to-Many).</li>
+<li><strong>announcements</strong> (many) reference <strong>faculties / departments / courses / users</strong> (one) via their respective foreign keys — announcements may be scoped to a faculty, department, or course, and are linked to their author (One-to-Many, optional).</li>
+</ul>
+</body></html>

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { User, UserRole } from '@/types'
+import { queryClient } from '@/lib/query-client'
 
 interface AuthState {
   token: string | null
@@ -56,6 +57,9 @@ export const useAuthStore = create<AuthState>()(
 
       login: (token, role, roles) => {
         const r = roles ?? [role]
+        // Drop any previous user's cached data so a new sign-in never shows
+        // the prior account's profile, schedule, etc.
+        queryClient.clear()
         set({
           token,
           role,
@@ -64,21 +68,27 @@ export const useAuthStore = create<AuthState>()(
         })
       },
 
-      setActiveRole: (token, role) =>
-        set((state) => ({
+      setActiveRole: (token, role) => {
+        // Switching the active role changes which data is shown — clear caches.
+        queryClient.clear()
+        return set((state) => ({
           token,
           role,
           ...computeDerived(token, role, state.roles),
-        })),
+        }))
+      },
 
-      logout: () =>
+      logout: () => {
+        // Clear all cached data on sign-out so the next user starts clean.
+        queryClient.clear()
         set({
           token: null,
           role: null,
           roles: [],
           user: null,
           ...computeDerived(null, null, []),
-        }),
+        })
+      },
 
       setUser: (user) => set({ user }),
     }),

@@ -1,0 +1,94 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>Database Design</title>
+<style>
+  body{font-family:"Times New Roman",Georgia,serif;font-size:12pt;line-height:1.5;color:#111;max-width:900px;margin:24px auto;padding:0 16px;}
+  h1,h2,h3,h4{font-family:"Times New Roman",Georgia,serif;font-weight:bold;}
+  h1{font-size:18pt;} h2{font-size:15pt;margin-top:28px;} h3{font-size:13pt;margin-top:22px;}
+  table{border-collapse:collapse;width:100%;margin:8px 0 14px;font-size:9pt;line-height:1.2;}
+  th,td{border:1px solid #444;padding:2px 5px;text-align:left;vertical-align:top;}
+  th{background:#e9e9e9;font-weight:bold;}
+  code{font-family:Consolas,monospace;font-size:8.5pt;background:#f3f3f3;padding:0 2px;}
+  pre.code{font-family:Consolas,monospace;font-size:9pt;line-height:1.35;background:#1f2630;color:#e6edf3;padding:10px 12px;border-radius:4px;overflow-x:auto;white-space:pre;margin:8px 0 14px;}
+  hr{border:none;border-top:1px solid #ccc;margin:24px 0;}
+  ul{margin:8px 0 16px;} li{margin:3px 0;}
+  p{margin:8px 0;}
+</style></head><body>
+<h1>Chapter 8: Results and Testing</h1>
+<p>&gt; Heading numbers use "8.x" — adjust to your final chapter number. This chapter is &gt; mostly screenshots and photos: insert your own images where each &gt; <strong>[Insert Figure 8.x here — …]</strong> marker appears, keep the italic caption below &gt; each image, and the figure is already referenced in the text above it. Renumber &gt; the figures sequentially if you add or remove any.</p>
+<h2>8.1 Introduction</h2>
+<p>The previous chapters described *how* the system is built; this chapter presents the results — the built system in operation. It shows the web application across all five roles, the embedded AI assistant answering real questions, and the physical voice kiosk performing a complete interaction, followed by the testing and validation carried out to confirm that the system behaves correctly. Together these results demonstrate that the platform meets its objective: a single, role-aware, AI-driven system delivered consistently through both a web application and a physical kiosk.</p>
+<h2>8.2 Web Application Results</h2>
+<p>This section presents the web application as seen by each type of user. Because all roles share one role-agnostic interface, each user signs in through the same login page and is then presented with the pages and tools their role allows.</p>
+<h3>8.2.1 Public Site and Login</h3>
+<p>A visitor first sees the public home page, shown in <strong>Figure 8.1</strong>, from which they can browse general information and reach the login page. Signing in is done through the login page in <strong>Figure 8.2</strong>; a user who holds more than one role is then asked to choose which role to activate for the session (<strong>Figure 8.3</strong>).</p>
+<p><strong>[Insert Figure 8.1 here — public home page]</strong> *Figure 8.1 — Public home page of the platform.*</p>
+<p><strong>[Insert Figure 8.2 here — login page]</strong> *Figure 8.2 — Login page (email and password).*</p>
+<p><strong>[Insert Figure 8.3 here — role selection for a multi-role user]</strong> *Figure 8.3 — Role selection for a user holding more than one role.*</p>
+<h3>8.2.2 Student Portal</h3>
+<p>After signing in, a student lands on the AI assistant and can reach all of their academic pages. The course-registration page (<strong>Figure 8.4</strong>) lets the student register for eligible courses, with prerequisite, capacity, schedule-conflict, and financial rules enforced. The course planner (<strong>Figure 8.5</strong>) shows recommended courses and a multi-semester graduation plan, and the skills page (<strong>Figure 8.6</strong>) visualises the student's competency profile as a radar chart. The student can also view their degree progress, transcript, schedule, exams, attendance, and fees (<strong>Figure 8.7</strong>).</p>
+<p><strong>[Insert Figure 8.4 here — student course registration]</strong> *Figure 8.4 — Student course-registration page with eligibility checks.*</p>
+<p><strong>[Insert Figure 8.5 here — course planner: recommendations + graduation plan]</strong> *Figure 8.5 — Course planner: recommended courses and graduation plan.*</p>
+<p><strong>[Insert Figure 8.6 here — skills radar]</strong> *Figure 8.6 — Student competency profile (skills radar).*</p>
+<p><strong>[Insert Figure 8.7 here — degree progress / transcript / fees]</strong> *Figure 8.7 — Student degree progress and academic records.*</p>
+<h3>8.2.3 Professor Portal</h3>
+<p>A professor's portal opens on a dashboard and gives access to the courses they teach. From a course they can open the student roster, enter grades, record attendance, schedule exams, and upload course materials, as shown in <strong>Figure 8.8</strong> and <strong>Figure 8.9</strong>.</p>
+<p><strong>[Insert Figure 8.8 here — professor dashboard / courses]</strong> *Figure 8.8 — Professor dashboard and the courses they teach.*</p>
+<p><strong>[Insert Figure 8.9 here — student roster / grade entry / attendance]</strong> *Figure 8.9 — Course roster with grade entry and attendance recording.*</p>
+<h3>8.2.4 Head of Department Portal</h3>
+<p>The head of department sees a departmental dashboard with analytics and can browse the department's students, professors, and courses, manage schedules and exams, and post department announcements, as shown in <strong>Figure 8.10</strong>.</p>
+<p><strong>[Insert Figure 8.10 here — HoD dashboard and department views]</strong> *Figure 8.10 — Head-of-department dashboard and departmental management.*</p>
+<h3>8.2.5 Dean Portal</h3>
+<p>The dean's portal presents a faculty-level dashboard and the faculty's departments, with oversight of schedules and exams, as shown in <strong>Figure 8.11</strong>.</p>
+<p><strong>[Insert Figure 8.11 here — dean dashboard and departments]</strong> *Figure 8.11 — Dean dashboard and faculty departments.*</p>
+<h3>8.2.6 Administrator Portal</h3>
+<p>The administrator has the widest scope: a system dashboard plus full management of users (students, professors, deans), courses, course sections, semesters, announcements, FAQs, the document knowledge base, and system analytics, as shown in <strong>Figure 8.12</strong> and <strong>Figure 8.13</strong>.</p>
+<p><strong>[Insert Figure 8.12 here — admin dashboard]</strong> *Figure 8.12 — Administrator dashboard.*</p>
+<p><strong>[Insert Figure 8.13 here — admin management (users / courses / documents)]</strong> *Figure 8.13 — Administrator management of users, courses, and the knowledge base.*</p>
+<h3>8.2.7 The AI Assistant in Action</h3>
+<p>Every role's landing page is the embedded AI assistant. <strong>Figure 8.14</strong> shows a student asking a personalised question (for example, "What courses can I register for next semester?") and receiving a grounded answer drawn from their own academic record — not a generic policy statement. The assistant also accepts voice input and replies in the language the question was asked (English, Arabic, or French), as shown in <strong>Figure 8.15</strong>.</p>
+<p><strong>[Insert Figure 8.14 here — assistant answering a personalised question]</strong> *Figure 8.14 — The AI assistant answering a personalised, data-grounded question.*</p>
+<p><strong>[Insert Figure 8.15 here — assistant voice input / multilingual reply]</strong> *Figure 8.15 — Voice interaction and multilingual reply in the assistant.*</p>
+<h2>8.3 Hardware (Kiosk) Results</h2>
+<h3>8.3.1 The Assembled Device</h3>
+<p><strong>Figure 8.16</strong> shows the assembled voice kiosk — the ESP32-S3 with the RFID reader, microphone, amplifier and speaker, display, and status LED wired together and powered.</p>
+<p><strong>[Insert Figure 8.16 here — assembled kiosk, powered on]</strong> *Figure 8.16 — The assembled voice kiosk showing the robot face.*</p>
+<h3>8.3.2 A Full Voice Interaction</h3>
+<p><strong>Figure 8.17</strong> shows a complete interaction at the kiosk: a student taps their RFID card and is greeted by name (the face turns happy and the LED turns green), holds the button and asks a question (the face shows "listening"), and hears the spoken answer (the face shows "speaking"). This is the same Hybrid Context Fusion pipeline used by the web assistant, delivered through the physical device.</p>
+<p><strong>[Insert Figure 8.17 here — kiosk interaction sequence: tap → ask → answer]</strong> *Figure 8.17 — A full voice interaction at the kiosk (authenticate, ask, hear the answer).*</p>
+<h2>8.4 Testing and Validation</h2>
+<p>The system was validated functionally — by exercising each feature through its real interface and confirming the observed behaviour — across the following areas:</p>
+<ul>
+<li><strong>Per-role functionality.</strong> Each of the five portals was tested to confirm that</li>
+</ul>
+<p>  every page loads and every action (registration, grade entry, attendance, exam   scheduling, user management, etc.) works against live data.</p>
+<ul>
+<li><strong>The Permission Firewall.</strong> Out-of-scope requests were attempted (for example, a</li>
+</ul>
+<p>  student asking the assistant for another student's data, or a professor trying to   grade a course they do not teach) and confirmed to be refused by the backend,   demonstrating that access control holds outside the language model.</p>
+<ul>
+<li><strong>The AI assistant.</strong> The assistant was tested with personalised questions across</li>
+</ul>
+<p>  roles, confirming that it calls the correct tools, grounds answers in real records,   and does not invent data; the content guard was checked against prompt-injection   attempts.</p>
+<ul>
+<li><strong>Registration rules.</strong> Eligibility, prerequisite, capacity, schedule-conflict, and</li>
+</ul>
+<p>  financial-hold rules were each verified by attempting registrations that should   succeed and that should be blocked.</p>
+<ul>
+<li><strong>The voice pipeline.</strong> End-to-end voice was tested on both the web app and the</li>
+</ul>
+<p>  kiosk: speech-to-text, the AI answer, and text-to-speech, including the kiosk's   RFID login and the automatic retry when a token expires.</p>
+<ul>
+<li><strong>Automated tests.</strong> The backend includes automated unit tests for the</li>
+</ul>
+<p>  content-guard, competency, and curriculum-graph logic, and the frontend is   type-checked with TypeScript; these were run to catch regressions during   development.</p>
+<p>In all cases the system behaved as designed, confirming that the platform delivers accurate, personalised, and permission-bounded results across both interfaces.</p>
+<h2>8.5 Summary</h2>
+<p>This chapter presented the system in operation: the web application across all five roles, the embedded AI assistant answering grounded, personalised questions by text and by voice, and the physical kiosk performing a full voice interaction. The testing and validation confirmed that each role's functions work, that the Permission Firewall reliably refuses out-of-scope requests, that the assistant stays grounded in real data, and that the voice pipeline works end-to-end on both interfaces. The results show that the project's objectives have been met in a working system.</p>
+<hr>
+<h2>Figures referenced in this chapter (insert your screenshots/photos)</h2>
+<table>
+<thead><tr><th>Figure</th><th>Content</th></tr></thead>
+<tbody><tr><td>8.1</td><td>Public home page</td></tr><tr><td>8.2</td><td>Login page</td></tr><tr><td>8.3</td><td>Role selection (multi-role)</td></tr><tr><td>8.4</td><td>Student course registration</td></tr><tr><td>8.5</td><td>Course planner (recommendations + graduation plan)</td></tr><tr><td>8.6</td><td>Skills radar</td></tr><tr><td>8.7</td><td>Degree progress / transcript / fees</td></tr><tr><td>8.8</td><td>Professor dashboard / courses</td></tr><tr><td>8.9</td><td>Roster / grade entry / attendance</td></tr><tr><td>8.10</td><td>HoD dashboard and department views</td></tr><tr><td>8.11</td><td>Dean dashboard and departments</td></tr><tr><td>8.12</td><td>Admin dashboard</td></tr><tr><td>8.13</td><td>Admin management (users / courses / documents)</td></tr><tr><td>8.14</td><td>Assistant — personalised answer</td></tr><tr><td>8.15</td><td>Assistant — voice / multilingual</td></tr><tr><td>8.16</td><td>Assembled kiosk</td></tr><tr><td>8.17</td><td>Full kiosk voice interaction</td></tr></tbody>
+</table>
+<p>&gt; All figures here are <strong>screenshots/photos you provide</strong>. Each already has a caption &gt; and an in-text reference. Capture the web screenshots from the running app and the &gt; kiosk photos from your device; insert them via *Insert → Pictures* (don't paste as &gt; low-res screenshots into a tiny box — insert the image file so it stays sharp).</p>
+</body></html>

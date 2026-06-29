@@ -539,6 +539,42 @@ async def seed():
             )
         await db.flush()
 
+        # Partial, varied history for the remaining students (Sara, Omar, Lina)
+        # so their Transcript / Fees / Degree-Progress pages populate and the
+        # Course Planner shows a *partial* (not full) remaining plan. Each passes
+        # the first N plan courses in order, which keeps prerequisites satisfied.
+        # student index -> number of completed semesters (3 courses each).
+        extra_history = {
+            2: 2,  # Sara El-Amin -> 2 semesters (6 courses)
+            3: 1,  # Omar Nasser  -> 1 semester  (3 courses)
+            4: 3,  # Lina Farhat  -> 3 semesters (9 courses)
+        }
+        for s_idx, num_sems in extra_history.items():
+            if s_idx >= len(students):
+                continue
+            student = students[s_idx]
+            for sem_idx in range(num_sems):
+                sem_name, grades = semesters_grades[sem_idx]
+                start = sem_idx * 3
+                end = min(start + 3, len(courses_data[:14]))
+                for course_idx in range(start, end):
+                    grade = grades[course_idx % len(grades)]
+                    course_id = courses_data[course_idx].id
+                    section = await section_for(course_id, sem_name)
+                    p, a, f = _grade_components(grade.value)
+                    db.add(
+                        StudentEnrollment(
+                            student_id=student.id,
+                            section_id=section.id,
+                            grade=grade.value,
+                            partial_grade=p,
+                            attendance_grade=a,
+                            final_grade=f,
+                            status=EnrollmentStatus.COMPLETED.value,
+                        )
+                    )
+        await db.flush()
+
         print("Seeding schedules...")
         current_semester = "Spring 2026"
         schedule_data = [

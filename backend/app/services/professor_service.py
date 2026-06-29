@@ -154,15 +154,36 @@ async def get_course_students(
 
 
 async def update_student_grade(
-    db: AsyncSession, enrollment_id: int, grade: Grade
+    db: AsyncSession, enrollment_id: int, grade: Grade,
+    professor_id: int | None = None,
 ) -> StudentEnrollment:
-    """Update a student's grade for an enrollment."""
+    """Update a student's grade for an enrollment.
+
+    When ``professor_id`` is given, the update is scope-bound (part of the
+    Permission Firewall): the professor must teach the section — or the course —
+    of that enrollment, otherwise the update is forbidden. The check runs here,
+    in deterministic server-side code, so neither the web client nor the AI
+    agent can grade a student in a course the professor does not teach.
+    """
     result = await db.execute(
         select(StudentEnrollment).where(StudentEnrollment.id == enrollment_id)
     )
     enrollment = result.scalar_one_or_none()
     if not enrollment:
         raise NotFoundError("Enrollment not found")
+
+    if professor_id is not None:
+        section = (await db.execute(
+            select(CourseSection).where(CourseSection.id == enrollment.section_id)
+        )).scalar_one_or_none()
+        owns = bool(section and section.instructor_id == professor_id)
+        if not owns and section is not None:
+            course = await db.get(Course, section.course_id)
+            owns = bool(course and course.instructor_id == professor_id)
+        if not owns:
+            raise ForbiddenError(
+                "You can only grade students in a course you teach."
+            )
 
     enrollment.grade = grade.value
     if grade != Grade.INCOMPLETE and grade != Grade.WITHDRAWN:

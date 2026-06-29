@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #ffffff;
+         font-family: "Segoe UI", Arial, sans-serif; }
+  #cap { width: 880px; font-size: 17px; font-weight: 700; color: #1f2a38;
+         margin: 0 0 8px 2px; }
+  table { width: 880px; border-collapse: collapse; font-size: 15px; color: #1f2a38; }
+  th, td { border: 1px solid #4a5568; padding: 8px 12px; text-align: left;
+           vertical-align: top; }
+  thead th { background: #b8946c; color: #ffffff; font-weight: 700; }
+  tbody tr:nth-child(even) { background: #f7f1e8; }
+  td.tech { font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="wrap" style="display:inline-block">
+  <table>
+    <thead>
+      <tr><th>Concern</th><th>Technology</th><th>Role</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Language</td><td class="tech">TypeScript</td><td>Static typing across the whole application</td></tr>
+      <tr><td>UI library</td><td class="tech">React 19</td><td>Component-based user interface</td></tr>
+      <tr><td>Build tool</td><td class="tech">Vite</td><td>Fast development server and production bundler</td></tr>
+      <tr><td>Routing</td><td class="tech">React Router 7</td><td>Client-side navigation</td></tr>
+      <tr><td>Global state</td><td class="tech">Zustand</td><td>Lightweight store (authentication / session)</td></tr>
+      <tr><td>Server state</td><td class="tech">TanStack React Query</td><td>Data fetching, caching, and synchronisation</td></tr>
+      <tr><td>HTTP client</td><td class="tech">Axios</td><td>Calls to the backend API</td></tr>
+      <tr><td>Styling</td><td class="tech">Tailwind CSS 4</td><td>Utility-first styling</td></tr>
+      <tr><td>UI primitives</td><td class="tech">Radix UI</td><td>Accessible base components (dialogs, menus, tabs)</td></tr>
+      <tr><td>Charts</td><td class="tech">Recharts</td><td>Analytics charts and the skills radar</td></tr>
+      <tr><td>Sanitisation</td><td class="tech">DOMPurify</td><td>Cleans AI-generated HTML before rendering</td></tr>
+      <tr><td>Icons</td><td class="tech">Lucide</td><td>Icon set</td></tr>
+      <tr><td>Theming</td><td class="tech">next-themes</td><td>Light / dark mode</td></tr>
+    </tbody>
+  </table>
+</div>
+</body>
+</html>

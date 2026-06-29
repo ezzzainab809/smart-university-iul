@@ -391,6 +391,68 @@ AGENT_TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "get_course_recommendations",
+            "description": "Recommend the best courses for the authenticated student to take next. Ranks the courses they are currently eligible for by whether they are required in the degree plan and by how many future courses each one unlocks. Returns each course with a score, a factor breakdown, and a plain-language reason.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "top_n": {
+                        "type": "integer",
+                        "description": "How many recommendations to return (default 5).",
+                    }
+                },
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_graduation_plan",
+            "description": "Produce a semester-by-semester plan of the authenticated student's remaining required courses, respecting prerequisites and the per-semester credit cap. Returns the minimum number of remaining semesters and the courses scheduled in each.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_prerequisite_tree",
+            "description": "Get the direct and full (transitive) prerequisites that must be completed before a given course, identified by its course code.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "course_code": {
+                        "type": "string",
+                        "description": "Course code, e.g. 'CCE400'.",
+                    }
+                },
+                "required": ["course_code"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_competency_profile",
+            "description": "Get the authenticated student's competency fingerprint: their proficiency and exposure across skill domains (e.g. Software Engineering, AI/ML, Networks & Security), their strongest domains, a recommended specialization, and aligned careers — computed from their completed courses and grades.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "get_student_schedule",
             "description": "Get the authenticated student's class schedule for a given semester.",
             "parameters": {

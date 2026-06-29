@@ -98,7 +98,7 @@ async def update_grade_endpoint(
     db: AsyncSession = Depends(get_db),
 ):
     """Update a student's grade."""
-    enrollment = await update_grade(db, enrollment_id, grade)
+    enrollment = await update_grade(db, enrollment_id, grade, professor.id)
     return {
         "success": True,
         "enrollment_id": enrollment.id,
