@@ -505,6 +505,24 @@ AGENT_TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "get_course_recommendations",
+            "description": "Curriculum knowledge graph: RANKED next-course recommendations for the authenticated student. Takes the courses they're eligible for now (all prerequisites satisfied) and scores each by an explicit weighted formula — degree-plan requirement, how much downstream work it unlocks, and fit to the student's demonstrated strengths — returning the top courses with a score, a breakdown, and a plain-language reason. Use for 'what should I take next', 'recommend courses for me', 'what's the best course to register for', 'which of my options should I prioritize'. Use get_available_courses instead when the student only wants the full eligible list without ranking.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "limit": {
+                        "type": "integer",
+                        "description": "How many top recommendations to return (default 5).",
+                    },
+                },
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "get_competency_profile",
             "description": "Student Competency Model: the authenticated student's skill fingerprint (top skills + per-domain proficiency derived from the grade-weighted skills of courses they passed), their recommended specialization track, and career alignment. Use for 'what am I good at', 'what are my strengths', 'which specialization/track fits me', 'what should I focus on', 'what career suits me'.",
             "parameters": {

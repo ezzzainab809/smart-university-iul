@@ -47,6 +47,15 @@ class Settings(BaseSettings):
     AGENT_MAX_RETRIES: int = 3
     UNIVERSITY_NAME: str = "Islamic University of Lebanon"
 
+    # Context-aware conversation (#7) — bounded context for long chats.
+    # Recent messages (incl. tool calls/results) replayed verbatim to the model.
+    AGENT_HISTORY_WINDOW_MESSAGES: int = 14
+    # Once the number of un-summarized stored messages in a session exceeds this,
+    # the overflow (everything older than the recent window) is folded into a
+    # rolling summary so the prompt size — and latency — stays bounded.
+    AGENT_COMPACT_THRESHOLD_MESSAGES: int = 24
+    AGENT_SUMMARY_MAX_TOKENS: int = 320
+
     # Rate limiting (Permission Firewall #3 — caps abuse of the LLM chat path)
     RATE_LIMIT_CHAT: int = 20            # messages per window, per user/IP
     RATE_LIMIT_WINDOW_SECONDS: int = 60

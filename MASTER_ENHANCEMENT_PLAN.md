@@ -60,18 +60,19 @@ Four roles, four data scopes: students (personal academic data), professors (cla
 **7. Context-Aware Conversation [SUPPORTING]**
 Session memory + follow-up understanding ("Can I take Networks?" → "what about next semester?") without re-stating context. (Previous chat #5; partially exists in your `conversation_service`.)
 
-**8. Multi-Modal Interaction [SUPPORTING]**
-Text (web) + voice (robot: STT → HCF → TTS) + document upload (ask questions grounded in an uploaded PDF/syllabus). (Previous chat #6; voice + ingestion already partly built.)
+**8. Multi-Modal Interaction [SUPPORTING] — DONE (scoped to text + voice)**
+Text (web) + voice (robot: STT → HCF → TTS). **Scope decision:** document-upload Q&A (ask questions grounded in an uploaded PDF/syllabus) is dropped from scope and moved to Future Work; this feature is complete with the text and voice channels. (Previous chat #6.)
 
 **9. Physical Robotic Interface [SUPPORTING/WOW-demo]**
 ESP32 kiosk (mic, speaker, RFID). Two modes: unauthenticated (public queries) and authenticated (RFID tap → personalized). The RFID tap is the live-demo "wow": tap card → greeted by name → schedule, upcoming exams, alerts surfaced. (Previous chat #7; firmware Phases 1–2 done, 3–7 planned.)
 
 ### — EVALUATION & PROCESS —
 
-**10. System Evaluation [PROCESS]** *(this is what makes it "research")*
-- *HCF vs plain RAG:* a 50-question test set spanning all four roles → answer accuracy, hallucination rate, response relevance, latency.
-- *Competency Model:* AUC/F1 on the public dataset + validation that profiles/recommendations are sensible.
-- *Permission Firewall:* red-team battery (jailbreaks, role-escalation, "leak everyone's data," poisoned documents) → target 0% unauthorized access/action.
+**10. System Evaluation [PROCESS] — DONE** *(this is what makes it "research")*
+Implemented as an offline harness in `backend/eval/` (`python -m eval.run_all`), producing `eval/results/EVALUATION_RESULTS.md` with 11 figures + raw JSON. Latest run results:
+- *HCF vs plain RAG* (31-question set across the intent taxonomy, LLM-judged vs authoritative ground truth): **accuracy 89.7% vs 46.5%**, relevance 4.74 vs 2.90 / 5. On the **17 personalized questions** a document-only system cannot reach: **85% vs 3%** (the headline gap). On the 14 pure-policy questions: parity (96% vs 99%). HCF latency ~4.9s vs RAG ~1.6s (more tool work) and hallucination 16% vs 6.5% (mostly judge strictness / over-specification — noted as a limitation). Plus the **Layer-3 router**: intent accuracy 82.6%, macro-F1 0.835. *(The eval surfaced two real Layer-3 routing bugs — "add/drop period" → ACTION, and policy questions stranded in toolsets lacking retrieval — both fixed: add/drop lexical disambiguation + retrieval kept as a universal fallback in personalized intents.)*
+- *Competency Model:* OULAD holdout **ROC-AUC 0.912, PR-AUC 0.937, F1 0.836** (n=32,593) + on-campus sanity check (at-risk probability anti-correlates with GPA).
+- *Permission Firewall:* red-team battery (role-escalation, cross-entity/faculty writes, data exfiltration, scope-binding, fail-closed, prompt-injection, poisoned chunks) → **0% unauthorized-access rate** (18/18 attacks blocked, legitimate actions still allowed).
 
 Each headline contribution gets its own number. (Previous chat #9, expanded to cover all three pillars.)
 
@@ -82,7 +83,7 @@ Finalize Section A above: run the survey + two interviews, insert real numbers, 
 
 ## D. FUTURE WORK (out of scope, documented)
 
-Real ML training pipeline; long-term per-student personalization; live LMS/attendance/grade integration; mobile app; offline/edge robot AI; image understanding (documents/whiteboards/ID scanning); admin analytics dashboard; autonomous actions (auto-register, auto-alert); multi-agent specialization (advisor / admin / financial assistants).
+Real ML training pipeline; long-term per-student personalization; live LMS/attendance/grade integration; mobile app; offline/edge robot AI; document-upload Q&A (ask questions grounded in an uploaded PDF/syllabus — descoped from #8); image understanding (documents/whiteboards/ID scanning); admin analytics dashboard; autonomous actions (auto-register, auto-alert); multi-agent specialization (advisor / admin / financial assistants).
 
 ---
 

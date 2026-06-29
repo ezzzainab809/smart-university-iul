@@ -220,6 +220,16 @@ class FunctionExecutor:
         data = await curriculum_graph_service.get_graduation_path(self.db, sid)
         return {"success": True, "data": data}
 
+    async def _get_course_recommendations(self, args: dict) -> dict:
+        """Curriculum-graph: ranked next-course recommendations (eligible frontier
+        scored by degree requirement + structural leverage + competency fit)."""
+        sid = self._require_student()
+        limit = int(args.get("limit") or 5)
+        data = await curriculum_graph_service.get_course_recommendations(
+            self.db, sid, limit=limit
+        )
+        return {"success": True, "data": data}
+
     async def _get_competency_profile(self, args: dict) -> dict:
         """Competency model: skill fingerprint + specialization/career recommendation."""
         sid = self._require_student()
@@ -629,6 +639,7 @@ class FunctionExecutor:
         "get_upcoming_exams": _get_upcoming_exams,
         "get_available_courses": _get_available_courses,
         "get_graduation_path": _get_graduation_path,
+        "get_course_recommendations": _get_course_recommendations,
         "get_competency_profile": _get_competency_profile,
         "get_at_risk_assessment": _get_at_risk_assessment,
         # University functions

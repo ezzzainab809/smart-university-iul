@@ -21,9 +21,10 @@ hand-rolled (DFS closure, Kahn topological sort, longest-path DP, greedy layered
 scheduling) so the logic is fully inspectable and explainable in the report —
 no external graph library.
 
-The Student Competency Model (#2) and the Course Recommendation Engine (#5) are
-designed to consume this layer for eligibility and structural-difficulty
-signals.
+The Student Competency Model (#2) consumes this layer for eligibility and
+structural-difficulty signals. The Course Recommendation Engine (#5) lives here
+too, as a thin scoring layer (``get_course_recommendations``) that ranks the
+eligibility frontier rather than as a separate engine.
 """
 
 from __future__ import annotations
@@ -373,6 +374,125 @@ async def get_available_courses(db: AsyncSession, student_id: int) -> dict:
         "available_in_degree_plan": in_plan,
         "available_other": other,
         "total_available": len(frontier),
+    }
+
+
+# --------------------------------------------------------------------------- #
+# Course recommendation — a thin scoring layer over the eligibility frontier.
+#
+# This is *not* a separate engine; it is the graph's ranking of the courses it
+# already deems eligible. Eligibility (every prerequisite satisfied) is the
+# hard gate — only the frontier is ever scored. Among those, each course gets a
+# transparent weighted score fusing three signals: how much the course counts
+# toward the degree (graph + degree plan), how much downstream work it unlocks
+# (graph structure), and how well it fits the student's demonstrated strengths
+# (Competency Model #2). The weights are explicit and the per-course breakdown
+# is returned, so the ranking is fully explainable.
+# --------------------------------------------------------------------------- #
+RECOMMENDATION_WEIGHTS = {
+    "degree_requirement": 0.40,  # in the student's degree plan vs. elsewhere
+    "structural_leverage": 0.30,  # how many downstream courses it unlocks
+    "competency_fit": 0.30,  # match to the student's demonstrated strengths
+}
+_OFF_PLAN_PRIORITY = 0.3  # a course outside the degree plan still has some value
+_NEUTRAL_FIT = 0.5  # when we have no competency signal for a course
+
+
+async def get_course_recommendations(
+    db: AsyncSession, student_id: int, limit: int = 5
+) -> dict:
+    """Rank the student's eligible-now courses by a transparent weighted score.
+
+    Only courses on the eligibility frontier (all prerequisites satisfied) are
+    considered. Each is scored by ``RECOMMENDATION_WEIGHTS`` over three signals,
+    and every result carries the score breakdown plus a plain-language reason."""
+    # Lazy import: competency_service imports this module, so importing it at
+    # module load time would be a circular import.
+    from app.services import competency_service as comp
+    from app.services import skill_taxonomy as tax
+
+    student = (
+        await db.execute(select(Student).where(Student.id == student_id))
+    ).unique().scalar_one_or_none()
+    if not student:
+        raise NotFoundError(f"Student {student_id} not found")
+
+    graph = await load_graph(db)
+    passed, taken = await _student_progress(db, student_id)
+    plan_ids = (
+        await _plan_course_ids(db, student.degree_plan_id)
+        if student.degree_plan_id
+        else set()
+    )
+    frontier = graph.available_frontier(passed, taken)
+    if not frontier:
+        return {"student_id": student_id, "recommendations": [],
+                "weights": RECOMMENDATION_WEIGHTS, "total_eligible": 0}
+
+    # Competency signals: per-domain proficiency + course -> taught skills.
+    fingerprint = await comp.get_skill_fingerprint(db, student_id)
+    domain_prof = {d["domain"]: d["proficiency"] for d in fingerprint["domains"]}
+    skill_map = await comp._course_skill_map(db)
+
+    def competency_fit(code: str) -> float:
+        """Weighted average of the student's proficiency across the domains the
+        course teaches. Neutral when we have no signal for it."""
+        skills = skill_map.get(code, {})
+        num = den = 0.0
+        for skill, weight in skills.items():
+            domain = tax.SKILL_TO_DOMAIN.get(skill)
+            if domain is None:
+                continue
+            num += weight * domain_prof.get(domain, _NEUTRAL_FIT)
+            den += weight
+        return round(num / den, 3) if den else _NEUTRAL_FIT
+
+    # Structural leverage, normalized so the most-unlocking eligible course = 1.
+    leverage_raw = {cid: len(graph.transitive_unlocks(cid)) for cid in frontier}
+    max_leverage = max(leverage_raw.values()) or 1
+
+    w = RECOMMENDATION_WEIGHTS
+    ranked = []
+    for cid in frontier:
+        node = graph.nodes[cid]
+        in_plan = cid in plan_ids
+        req = 1.0 if in_plan else _OFF_PLAN_PRIORITY
+        leverage = round(leverage_raw[cid] / max_leverage, 3)
+        fit = competency_fit(node.code)
+        score = round(
+            w["degree_requirement"] * req
+            + w["structural_leverage"] * leverage
+            + w["competency_fit"] * fit,
+            3,
+        )
+        reasons = [
+            "counts toward your degree plan" if in_plan
+            else "an elective outside your degree plan",
+        ]
+        if leverage_raw[cid]:
+            reasons.append(f"unlocks {leverage_raw[cid]} later course(s)")
+        reasons.append(
+            f"fits your demonstrated strengths ({fit})" if fit >= _NEUTRAL_FIT
+            else f"would stretch you in less-practiced areas ({fit})"
+        )
+        ranked.append({
+            **_course_brief(node),
+            "score": score,
+            "in_degree_plan": in_plan,
+            "breakdown": {
+                "degree_requirement": req,
+                "structural_leverage": leverage,
+                "competency_fit": fit,
+            },
+            "why": "; ".join(reasons) + ".",
+        })
+
+    ranked.sort(key=lambda c: (c["score"], c["code"]), reverse=True)
+    return {
+        "student_id": student_id,
+        "total_eligible": len(frontier),
+        "weights": w,
+        "recommendations": ranked[:limit],
     }
 
 

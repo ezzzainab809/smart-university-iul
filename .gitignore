@@ -60,3 +60,6 @@ Thumbs.db
 
 # ─── Logs ───────────────────────────────────────────────────────────
 *.log
+
+# ─── Local voice debug recordings (not for repo) ────────────────────
+backend/debug_recordings/

@@ -99,11 +99,16 @@ INTENT_TOOLSETS: dict[Intent, set[str]] = {
         "get_upcoming_exams", "check_prerequisites",
         "get_available_courses", "get_graduation_path",
         "get_competency_profile", "get_at_risk_assessment",
+        # Retrieval kept as a universal fallback: a policy-ish question that
+        # gets misrouted here (e.g. "does a W hurt my GPA?") can still be
+        # answered from the knowledge base instead of stranding the agent.
+        "search_faq", "search_knowledge_base",
     },
     Intent.PLANNING: {
         "get_available_courses", "get_graduation_path", "get_degree_progress",
         "check_prerequisites", "search_courses", "get_course_details",
         "get_competency_profile", "get_at_risk_assessment",
+        "search_faq", "search_knowledge_base",  # retrieval fallback (see above)
     },
     Intent.ACTION: {
         "register_for_course", "drop_course", "check_prerequisites",
@@ -188,6 +193,12 @@ _LEXICAL: dict[Intent, list[tuple[str, float]]] = {
         (r"\bwhen\s+(is|are)\b.*\bexams?\b", 1.0),
     ],
     Intent.POLICY_PROCEDURE: [
+        # "add/drop period|deadline" and "withdrawal deadline" are POLICY questions,
+        # not enrollment ACTIONs — disambiguate the word "drop" decisively so a
+        # question *about* the add/drop window doesn't route to register/drop tools.
+        (r"\badd\s*/?\s*drop\b.*\b(period|deadline|date|window|policy|rule)\b", 2.2),
+        (r"\b(when\s+is|what\s+is|when\s+does)\b.*\badd\s*/?\s*drop\b", 2.2),
+        (r"\bwithdraw\w*\s+(period|deadline|date|window|policy)\b", 2.0),
         (r"\bhow\s+do\s+i\b", 1.4),
         (r"\b(policy|procedure|deadline|rule|regulation|requirement)\b", 1.4),
         (r"\bwhat\s+happens\s+if\b", 1.4),

@@ -46,6 +46,19 @@ async def my_available_courses(
     return await cg.get_available_courses(db, student.id)
 
 
+@router.get("/me/recommendations")
+async def my_course_recommendations(
+    limit: int = Query(5, ge=1, le=20),
+    student: Student = Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    """Ranked next-course recommendations for the current student: the
+    eligible-now frontier scored by an explicit weighted formula (degree
+    requirement + structural leverage + competency fit), each with its score
+    breakdown and a plain-language reason."""
+    return await cg.get_course_recommendations(db, student.id, limit=limit)
+
+
 @router.get("/me/graduation-path")
 async def my_graduation_path(
     max_credits: int = Query(cg.DEFAULT_MAX_CREDITS_PER_SEMESTER, ge=3, le=30),

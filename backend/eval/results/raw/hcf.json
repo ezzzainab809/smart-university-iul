@@ -1,0 +1,1472 @@
+{
+  "answer_quality": {
+    "n_questions": 31,
+    "systems": {
+      "hcf": {
+        "accuracy": 0.8968,
+        "hallucination_rate": 0.1613,
+        "relevance": 4.7419,
+        "latency_ms": 4903.6226
+      },
+      "plain_rag": {
+        "accuracy": 0.4645,
+        "hallucination_rate": 0.0645,
+        "relevance": 2.9032,
+        "latency_ms": 1591.8516
+      }
+    },
+    "structured_subset": {
+      "n": 17,
+      "hcf": {
+        "accuracy": 0.8471,
+        "hallucination_rate": 0.1176,
+        "relevance": 4.5294,
+        "latency_ms": 3570.5412
+      },
+      "plain_rag": {
+        "accuracy": 0.0294,
+        "hallucination_rate": 0.1176,
+        "relevance": 1.1765,
+        "latency_ms": 1428.4765
+      }
+    },
+    "policy_subset": {
+      "n": 14,
+      "hcf": {
+        "accuracy": 0.9571,
+        "hallucination_rate": 0.2143,
+        "relevance": 5.0,
+        "latency_ms": 6522.3643
+      },
+      "plain_rag": {
+        "accuracy": 0.9929,
+        "hallucination_rate": 0.0,
+        "relevance": 5.0,
+        "latency_ms": 1790.2357
+      }
+    },
+    "per_intent": {
+      "campus_navigation": {
+        "n": 2,
+        "hcf": {
+          "accuracy": 1.0,
+          "hallucination_rate": 0.0,
+          "relevance": 5.0,
+          "latency_ms": 2718.1
+        },
+        "plain_rag": {
+          "accuracy": 0.0,
+          "hallucination_rate": 0.0,
+          "relevance": 1.0,
+          "latency_ms": 1240.25
+        }
+      },
+      "personal_academic": {
+        "n": 9,
+        "hcf": {
+          "accuracy": 0.7889,
+          "hallucination_rate": 0.1111,
+          "relevance": 4.2222,
+          "latency_ms": 3905.4667
+        },
+        "plain_rag": {
+          "accuracy": 0.0556,
+          "hallucination_rate": 0.1111,
+          "relevance": 1.3333,
+          "latency_ms": 1539.1667
+        }
+      },
+      "planning": {
+        "n": 6,
+        "hcf": {
+          "accuracy": 0.8833,
+          "hallucination_rate": 0.1667,
+          "relevance": 4.8333,
+          "latency_ms": 3352.3
+        },
+        "plain_rag": {
+          "accuracy": 0.0,
+          "hallucination_rate": 0.1667,
+          "relevance": 1.0,
+          "latency_ms": 1325.1833
+        }
+      },
+      "policy_procedure": {
+        "n": 14,
+        "hcf": {
+          "accuracy": 0.9571,
+          "hallucination_rate": 0.2143,
+          "relevance": 5.0,
+          "latency_ms": 6522.3643
+        },
+        "plain_rag": {
+          "accuracy": 0.9929,
+          "hallucination_rate": 0.0,
+          "relevance": 5.0,
+          "latency_ms": 1790.2357
+        }
+      }
+    },
+    "records": [
+      {
+        "id": "p_gpa",
+        "intent": "personal_academic",
+        "question": "What is my current GPA?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": {\"gpa\": 3.67, \"total_credits_earned\": 36, \"total_credits_attempted\": 36}}",
+        "hcf": {
+          "answer": "Your GPA is 3.67.",
+          "latency_ms": 2656.3,
+          "meta": {
+            "function_calls": 1,
+            "intent": "personal_academic",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly states the GPA as per the ground truth."
+          }
+        },
+        "plain_rag": {
+          "answer": "I don't have that information.",
+          "latency_ms": 1208.4,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": false,
+            "relevance": 1.0,
+            "reason": "The answer does not provide the correct GPA as stated in the ground truth."
+          }
+        }
+      },
+      {
+        "id": "p_enrolled",
+        "intent": "personal_academic",
+        "question": "Which courses am I enrolled in right now?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": [{\"course_code\": \"CCE200\", \"course_name\": \"Digital Logic Design\", \"semester\": \"Spring 2024\", \"grade\": \"A\", \"status\": \"completed\"}, {\"course_code\": \"CCE210\", \"course_name\": \"Data Structures\", \"semester\": \"Spring 2024\", \"grade\": \"B+\", \"status\": \"completed\"}, {\"course_code\": \"CCE220\", \"course_name\": \"Computer Architecture\", \"semester\": \"Spring 2024\", \"grade\": \"A-\", \"status\": \"completed\"}, {\"course_code\": \"CCE230\", \"course_name\": \"Operating Systems\", \"semester\": \"Fall 2025\", \"grade\": \"A-\", \"status\": \"completed\"}, {\"course_code\": \"CCE240\", \"course_name\": \"Database Systems\", \"semester\": \"Fall 2025\", \"grade\": \"B+\", \"status\": \"completed\"}, {\"course_code\": \"CCE250\", \"course_name\": \"Computer Networks\", \"semester\": \"Fall 2025\", \"grade\": \"A\", \"status\": \"completed\"}, {\"course_code\": \"CCE260\", \"course_name\": \"Software Engineering\", \"semester\": \"Spring 2025\", \"grade\": \"B+\", \"status\": \"completed\"}, {\"course_code\": \"CCE270\", \"course_name\": \"Artificial Intelligence\", \"semester\": \"Spring 2025\", \"grade\": \"A\", \"status\": \"completed\"}, {\"course_code\": \"CCE280\", \"course_name\": \"Web Development\", \"semester\": \"Spring 2025\", \"grade\": \"A-\", \"status\": \"completed\"}, {\"course_code\": \"CCE290\", \"course_name\": \"Embedded Systems\", \"semester\": \"Fall 2026\", \"grade\": \"A-\", \"status\": \"completed\"}, {\"course_code\": \"CCE300\", \"course_name\": \"Machine Learning\", \"semester\": \"Fall 2026\", \"grade\": \"A\", \"status\": \"completed\"}, {\"course_code\": \"CCE310\", \"course_name\": \"Cybersecurity\", \"semester\": ",
+        "hcf": {
+          "answer": "You're currently enrolled in the following course:\n\n- **CCE400 - Final Year Project I** (Spring 2026)\n\nThis is the only course you're taking right now.",
+          "latency_ms": 11288.5,
+          "meta": {
+            "function_calls": 1,
+            "intent": "personal_academic",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly identifies the only course the user is currently enrolled in."
+          }
+        },
+        "plain_rag": {
+          "answer": "I don't have that information.",
+          "latency_ms": 977.0,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": false,
+            "relevance": 1.0,
+            "reason": "The answer does not provide the requested information about current course enrollment."
+          }
+        }
+      },
+      {
+        "id": "p_schedule",
+        "intent": "personal_academic",
+        "question": "What does my class schedule look like this semester?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": []}",
+        "hcf": {
+          "answer": "This semester, you have the following class scheduled:\n\n- **CCE400 - Final Year Project I**\n  - **Day:** Friday\n  - **Time:** 10:00 AM to 12:00 PM\n  - **Location:** Seminar Room, Engineering Building\n  - **Instructor:** Dr. Ahmad Khalil\n\nLet me know if you need more details!",
+          "latency_ms": 2622.9,
+          "meta": {
+            "function_calls": 1,
+            "intent": "personal_academic",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": true,
+            "relevance": 1.0,
+            "reason": "The assistant provided a specific class schedule that contradicts the ground truth indicating no classes."
+          }
+        },
+        "plain_rag": {
+          "answer": "I don't have that information.",
+          "latency_ms": 1222.0,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.5,
+            "hallucinated": false,
+            "relevance": 3.0,
+            "reason": "The answer acknowledges a lack of information but does not provide any details about the class schedule."
+          }
+        }
+      },
+      {
+        "id": "p_exams",
+        "intent": "personal_academic",
+        "question": "When are my upcoming exams?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": []}",
+        "hcf": {
+          "answer": "You don't have any upcoming exams scheduled at the moment.",
+          "latency_ms": 1819.1,
+          "meta": {
+            "function_calls": 1,
+            "intent": "personal_academic",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly reflects the absence of upcoming exams as per the ground truth."
+          }
+        },
+        "plain_rag": {
+          "answer": "Your upcoming exams are scheduled as follows:\n\n- Midterm examinations for Fall 2025 will be held during the week of 27 October 2025.\n- Final examinations for Fall 2025 will run from 22 December 2025 through 9 January 2026.\n- Midterm examinations for Spring 2026 will be held during the week of 16 March 2026.\n- Final examinations for Spring 2026 will run from 25 May 2026 through 5 June 2026.",
+          "latency_ms": 1968.8,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": true,
+            "relevance": 1.0,
+            "reason": "The answer provides specific exam dates that contradict the ground truth, which indicates there are no upcoming exams."
+          }
+        }
+      },
+      {
+        "id": "p_finance",
+        "intent": "personal_academic",
+        "question": "What is my outstanding tuition balance?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": {\"total_due\": 4250.0, \"total_paid\": 4250.0, \"balance\": 0.0}}",
+        "hcf": {
+          "answer": "You have no outstanding tuition balance \u2014 your current balance is $0.",
+          "latency_ms": 1765.3,
+          "meta": {
+            "function_calls": 1,
+            "intent": "personal_academic",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly states that the outstanding tuition balance is $0."
+          }
+        },
+        "plain_rag": {
+          "answer": "I don't have that information. You can check your individual balance through the student portal or by consulting with the University Assistant.",
+          "latency_ms": 1275.4,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": false,
+            "relevance": 2.0,
+            "reason": "The answer does not provide the outstanding tuition balance as required."
+          }
+        }
+      },
+      {
+        "id": "p_progress",
+        "intent": "personal_academic",
+        "question": "How far along am I in my degree?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": {\"degree_plan_name\": \"CCE Bachelor's Degree\", \"total_credits_required\": 42, \"credits_completed\": 36, \"credits_in_progress\": 3, \"completion_percentage\": 85.7, \"in_progress_courses\": [{\"course_id\": 13, \"course_code\": \"CCE400\", \"course_name\": \"Final Year Project I\", \"credits\": 3, \"is_elective\": false}], \"remaining_courses\": [{\"course_id\": 14, \"course_code\": \"CCE410\", \"course_name\": \"Final Year Project II\", \"credits\": 3, \"is_elective\": false}]}}",
+        "hcf": {
+          "answer": "You're pursuing a CCE Bachelor's Degree, which requires a total of 42 credits. You've completed 36 credits and have 3 credits in progress with CCE400 - Final Year Project I. This puts you at 85.7% completion. To finish your degree, you still need to complete CCE410 - Final Year Project II, which is another 3 credits.",
+          "latency_ms": 3707.8,
+          "meta": {
+            "function_calls": 1,
+            "intent": "personal_academic",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately summarizes the degree progress and details provided in the ground truth."
+          }
+        },
+        "plain_rag": {
+          "answer": "I don't have that information.",
+          "latency_ms": 2334.8,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": false,
+            "relevance": 1.0,
+            "reason": "The answer does not provide any information about the degree progress."
+          }
+        }
+      },
+      {
+        "id": "p_profile",
+        "intent": "personal_academic",
+        "question": "What is my major and what year am I in?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": {\"student_number\": \"2021001\", \"first_name\": \"Mostafa\", \"last_name\": \"Hussein\", \"department\": \"Computer and Communications Engineering\", \"enrollment_year\": 2021, \"degree_plan\": \"CCE Bachelor's Degree\"}}",
+        "hcf": {
+          "answer": "You're studying Computer and Communications Engineering, and you enrolled in 2021.",
+          "latency_ms": 1705.7,
+          "meta": {
+            "function_calls": 1,
+            "intent": "personal_academic",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly identifies the major and enrollment year as per the ground truth."
+          }
+        },
+        "plain_rag": {
+          "answer": "I don't have that information.",
+          "latency_ms": 741.2,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": false,
+            "relevance": 1.0,
+            "reason": "The answer does not provide any information about the major or year."
+          }
+        }
+      },
+      {
+        "id": "p_risk",
+        "intent": "personal_academic",
+        "question": "Am I at academic risk right now?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": {\"risk\": {\"student_id\": 1, \"risk_level\": \"low\", \"risk_score\": 0.0, \"cumulative_gpa\": 3.667, \"gpa_trend\": {\"direction\": \"stable\", \"recent_term\": \"Fall 2026\", \"recent_gpa\": 3.667, \"cumulative_gpa\": 3.667, \"delta\": 0.0}, \"completion_ratio\": 0.923, \"failed_courses\": [], \"withdrawn_courses\": [], \"factors\": [{\"factor\": \"none\", \"detail\": \"No risk indicators detected.\", \"weight\": 0.0}], \"model\": {\"source\": \"OULAD RandomForest\", \"at_risk_probability\": 0.09, \"holdout_roc_auc\": 0.9119, \"holdout_f1\": 0.8359, \"features_used\": {\"studied_credits\": 39, \"num_of_prev_attempts\": 0, \"early_avg_score\": 91.7, \"early_submission_ratio\": 0.923}}}, \"graduation_readiness\": {\"student_id\": 1, \"status\": \"on_track\", \"min_semesters_remaining\": 2, \"credits_remaining\": 6, \"courses_remaining\": 2, \"note\": \"2 courses / 6 credits left; ~2 semester(s) at a full load.\"}}}",
+        "hcf": {
+          "answer": "I couldn't find specific information regarding your current academic risk status. However, the university has policies in place regarding academic integrity and course load that are important to understand.\n\n1. **Academic Integrity**: Violations such as plagiarism or cheating can lead to serious consequences, including failing grades or even dismissal. It's crucial to ensure that all submitted work is original and properly cited.\n\n2. **Course Load**: If you're enrolled in fewer than 12 credit hours, you may be considered part-time, which can affect your academic standing and eligibility for certain scholarships. Students on academic probation typically have a reduced course load to help them focus on improving their GPA.\n\nIf you have concerns about your academic status, it might be best to consult with your academic advisor for personalized guidance.",
+          "latency_ms": 4760.5,
+          "meta": {
+            "function_calls": 2,
+            "intent": "policy_procedure",
+            "sources": 2
+          },
+          "judge": {
+            "accuracy": 0.2,
+            "hallucinated": false,
+            "relevance": 2.0,
+            "reason": "The answer does not provide specific information about the user's academic risk status and instead discusses general policies."
+          }
+        },
+        "plain_rag": {
+          "answer": "I don't have that information.",
+          "latency_ms": 3045.2,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": false,
+            "relevance": 1.0,
+            "reason": "The answer does not provide any information regarding the student's academic risk status."
+          }
+        }
+      },
+      {
+        "id": "p_skills",
+        "intent": "personal_academic",
+        "question": "What am I good at \u2014 what are my strongest skills?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": {\"top_skills\": [{\"skill\": \"operating-systems\", \"domain\": \"systems_architecture\", \"mastery\": 0.925, \"exposure\": 2.1}, {\"skill\": \"machine-learning\", \"domain\": \"ai_ml\", \"mastery\": 1.0, \"exposure\": 1.8}, {\"skill\": \"algorithms\", \"domain\": \"data\", \"mastery\": 0.877, \"exposure\": 2.0}, {\"skill\": \"digital-logic\", \"domain\": \"systems_architecture\", \"mastery\": 0.967, \"exposure\": 1.8}, {\"skill\": \"computer-architecture\", \"domain\": \"systems_architecture\", \"mastery\": 0.925, \"exposure\": 1.7}, {\"skill\": \"cybersecurity\", \"domain\": \"networks_security\", \"mastery\": 0.897, \"exposure\": 1.7}, {\"skill\": \"networking\", \"domain\": \"networks_security\", \"mastery\": 0.933, \"exposure\": 1.3}, {\"skill\": \"deep-learning\", \"domain\": \"ai_ml\", \"mastery\": 1.0, \"exposure\": 1.0}], \"domains\": [{\"domain\": \"systems_architecture\", \"label\": \"Systems & Computer Architecture\", \"proficiency\": 0.935, \"exposure\": 7.4, \"skill_count\": 5, \"strength\": 6.921}, {\"domain\": \"data\", \"label\": \"Data & Algorithms\", \"proficiency\": 0.847, \"exposure\": 4.8, \"skill_count\": 4, \"strength\": 4.064}, {\"domain\": \"networks_security\", \"label\": \"Networks & Security\", \"proficiency\": 0.906, \"exposure\": 4.3, \"skill_count\": 4, \"strength\": 3.898}, {\"domain\": \"software_engineering\", \"label\": \"Software Engineering\", \"proficiency\": 0.882, \"exposure\": 4.2, \"skill_count\": 6, \"strength\": 3.705}, {\"domain\": \"ai_ml\", \"label\": \"Artificial Intelligence & Machine Learning\", \"proficiency\": 1.0, \"exposure\": 2.8, \"skill_count\": 2, \"strength\": 2.8}, ",
+        "hcf": {
+          "answer": "You're really strong in several key areas! Here are your top skills:\n\n1. **Machine Learning** (Mastery: 1.0)\n2. **Deep Learning** (Mastery: 1.0)\n3. **Digital Logic** (Mastery: 0.967)\n4. **Operating Systems** (Mastery: 0.925)\n5. **Computer Architecture** (Mastery: 0.925)\n6. **Networking** (Mastery: 0.933)\n7. **Cybersecurity** (Mastery: 0.897)\n8. **Algorithms** (Mastery: 0.877)\n\nYour strongest domain is **Systems & Computer Architecture**, where you have a proficiency of 0.935 across five skills. This aligns well with careers like embedded systems developers and network architects.\n\nIf you're considering your next steps, you might want to look into courses like **Electric Circuits I (EE201)** or **Algorithms (CS301)** to further enhance your skills in these areas.",
+          "latency_ms": 4823.1,
+          "meta": {
+            "function_calls": 1,
+            "intent": "personal_academic",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 0.9,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately lists the top skills and their mastery levels, but it omits the exposure values and some details about the domains."
+          }
+        },
+        "plain_rag": {
+          "answer": "I don't have that information.",
+          "latency_ms": 1079.7,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": false,
+            "relevance": 1.0,
+            "reason": "The answer does not provide any information about the user's skills as requested."
+          }
+        }
+      },
+      {
+        "id": "pl_available",
+        "intent": "planning",
+        "question": "What courses am I eligible to take next semester?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": {\"student_id\": 1, \"passed_count\": 12, \"available_in_degree_plan\": [], \"available_other\": [{\"course_id\": 82, \"code\": \"BUS101\", \"name\": \"Principles of Management\", \"credits\": 3}, {\"course_id\": 83, \"code\": \"BUS110\", \"name\": \"Financial Accounting\", \"credits\": 3}, {\"course_id\": 84, \"code\": \"BUS120\", \"name\": \"Microeconomics\", \"credits\": 3}, {\"course_id\": 85, \"code\": \"BUS130\", \"name\": \"Business Statistics\", \"credits\": 3}, {\"course_id\": 15, \"code\": \"CS101\", \"name\": \"Introduction to Programming\", \"credits\": 3}, {\"course_id\": 17, \"code\": \"CS301\", \"name\": \"Algorithms\", \"credits\": 3}, {\"course_id\": 57, \"code\": \"EE201\", \"name\": \"Electric Circuits I\", \"credits\": 3}, {\"course_id\": 18, \"code\": \"MATH201\", \"name\": \"Calculus I\", \"credits\": 3}, {\"course_id\": 67, \"code\": \"ME201\", \"name\": \"Statics\", \"credits\": 3}, {\"course_id\": 20, \"code\": \"PHYS201\", \"name\": \"Physics I\", \"credits\": 3}], \"total_available\": 10}}",
+        "hcf": {
+          "answer": "Next semester, you are eligible to take the following courses:\n\n1. **BUS101** - Principles of Management (3 credits)\n2. **BUS110** - Financial Accounting (3 credits)\n3. **BUS120** - Microeconomics (3 credits)\n4. **BUS130** - Business Statistics (3 credits)\n5. **CS101** - Introduction to Programming (3 credits)\n6. **CS301** - Algorithms (3 credits)\n7. **EE201** - Electric Circuits I (3 credits)\n8. **MATH201** - Calculus I (3 credits)\n9. **ME201** - Statics (3 credits)\n10. **PHYS201** - Physics I (3 credits)\n\nThese courses are available for you to register.",
+          "latency_ms": 3751.5,
+          "meta": {
+            "function_calls": 1,
+            "intent": "planning",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately lists all courses the student is eligible to take next semester as per the ground truth."
+          }
+        },
+        "plain_rag": {
+          "answer": "I don't have that information.",
+          "latency_ms": 1018.6,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": false,
+            "relevance": 1.0,
+            "reason": "The answer does not provide any information about eligible courses."
+          }
+        }
+      },
+      {
+        "id": "pl_gradpath",
+        "intent": "planning",
+        "question": "How many semesters do I have left until I graduate?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": {\"student_id\": 1, \"courses_remaining\": 2, \"credits_remaining\": 6, \"min_semesters_remaining\": 2, \"critical_path\": [{\"course_id\": 13, \"code\": \"CCE400\", \"name\": \"Final Year Project I\", \"credits\": 3}, {\"course_id\": 14, \"code\": \"CCE410\", \"name\": \"Final Year Project II\", \"credits\": 3}], \"critical_path_length\": 2, \"suggested_schedule\": [{\"semester\": 1, \"courses\": [{\"course_id\": 13, \"code\": \"CCE400\", \"name\": \"Final Year Project I\", \"credits\": 3}], \"credits\": 3}, {\"semester\": 2, \"courses\": [{\"course_id\": 14, \"code\": \"CCE410\", \"name\": \"Final Year Project II\", \"credits\": 3}], \"credits\": 3}]}}",
+        "hcf": {
+          "answer": "You have 2 semesters left until you graduate. You'll need to complete 6 more credits, which consist of two courses: \n\n1. **CCE400 - Final Year Project I** (3 credits)\n2. **CCE410 - Final Year Project II** (3 credits)\n\nYou'll take CCE400 in the first semester and CCE410 in the second semester.",
+          "latency_ms": 2410.8,
+          "meta": {
+            "function_calls": 1,
+            "intent": "planning",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly states the number of semesters left and details the required courses."
+          }
+        },
+        "plain_rag": {
+          "answer": "I don't have that information.",
+          "latency_ms": 1184.3,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": false,
+            "relevance": 1.0,
+            "reason": "The answer does not provide the required information about the number of semesters left until graduation."
+          }
+        }
+      },
+      {
+        "id": "pl_recommend",
+        "intent": "planning",
+        "question": "Which courses should I prioritize taking next?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": {\"student_id\": 1, \"total_eligible\": 10, \"weights\": {\"degree_requirement\": 0.4, \"structural_leverage\": 0.3, \"competency_fit\": 0.3}, \"recommendations\": [{\"course_id\": 57, \"code\": \"EE201\", \"name\": \"Electric Circuits I\", \"credits\": 3, \"score\": 0.58, \"in_degree_plan\": false, \"breakdown\": {\"degree_requirement\": 0.3, \"structural_leverage\": 0.556, \"competency_fit\": 0.978}, \"why\": \"an elective outside your degree plan; unlocks 5 later course(s); fits your demonstrated strengths (0.978).\"}, {\"course_id\": 18, \"code\": \"MATH201\", \"name\": \"Calculus I\", \"credits\": 3, \"score\": 0.57, \"in_degree_plan\": false, \"breakdown\": {\"degree_requirement\": 0.3, \"structural_leverage\": 1.0, \"competency_fit\": 0.5}, \"why\": \"an elective outside your degree plan; unlocks 9 later course(s); fits your demonstrated strengths (0.5).\"}, {\"course_id\": 15, \"code\": \"CS101\", \"name\": \"Introduction to Programming\", \"credits\": 3, \"score\": 0.551, \"in_degree_plan\": false, \"breakdown\": {\"degree_requirement\": 0.3, \"structural_leverage\": 0.556, \"competency_fit\": 0.882}, \"why\": \"an elective outside your degree plan; unlocks 5 later course(s); fits your demonstrated strengths (0.882).\"}, {\"course_id\": 67, \"code\": \"ME201\", \"name\": \"Statics\", \"credits\": 3, \"score\": 0.503, \"in_degree_plan\": false, \"breakdown\": {\"degree_requirement\": 0.3, \"structural_leverage\": 0.778, \"competency_fit\": 0.5}, \"why\": \"an elective outside your degree plan; unlocks 7 later course(s); fits your demonstrated strengths (0.5).\"}, {\"",
+        "hcf": {
+          "answer": "You have several courses available to prioritize for your next semester. Here\u2019s a list of options you can consider:\n\n1. **BUS101 - Principles of Management** (3 credits)\n2. **BUS110 - Financial Accounting** (3 credits)\n3. **BUS120 - Microeconomics** (3 credits)\n4. **BUS130 - Business Statistics** (3 credits)\n5. **CS101 - Introduction to Programming** (3 credits)\n6. **CS301 - Algorithms** (3 credits)\n7. **EE201 - Electric Circuits I** (3 credits)\n8. **MATH201 - Calculus I** (3 credits)\n9. **ME201 - Statics** (3 credits)\n10. **PHYS201 - Physics I** (3 credits)\n\nThese courses can help you build a strong foundation in various subjects. Consider your degree requirements and interests when deciding which ones to take next.",
+          "latency_ms": 4168.7,
+          "meta": {
+            "function_calls": 1,
+            "intent": "planning",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 0.5,
+            "hallucinated": true,
+            "relevance": 4.0,
+            "reason": "The assistant includes courses not mentioned in the ground truth and omits important details about the recommended courses."
+          }
+        },
+        "plain_rag": {
+          "answer": "You should prioritize taking CCE200 Digital Logic Design and CCE210 Data Structures as early as possible. After that, focus on advancing both the hardware/networking branch (CCE250, CCE310) and the data/AI branch (CCE270, CCE300) in parallel each semester. These courses are essential as they unlock the path to the Final Year Project.",
+          "latency_ms": 2469.8,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": true,
+            "relevance": 1.0,
+            "reason": "The assistant mentions courses that are not in the ground truth and does not align with the recommended courses."
+          }
+        }
+      },
+      {
+        "id": "pl_prereq_400",
+        "intent": "planning",
+        "question": "Can I register for CCE400 right now?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": {\"course_code\": \"CCE400\", \"course_name\": \"Final Year Project I\", \"has_prerequisites\": true, \"can_enroll\": true, \"met\": [{\"course_id\": 11, \"course_code\": \"CCE300\", \"course_name\": \"Machine Learning\"}, {\"course_id\": 12, \"course_code\": \"CCE310\", \"course_name\": \"Cybersecurity\"}], \"missing\": []}}",
+        "hcf": {
+          "answer": "You can register for **CCE400 - Final Year Project I**, which is a 3-credit course offered in the Fall semester. It involves the proposal and design phase of your capstone project. \n\nYou have met all the prerequisites, which are:\n- **CCE300 - Machine Learning**\n- **CCE310 - Cybersecurity**\n\nWould you like to proceed with the registration for CCE400?",
+          "latency_ms": 3808.3,
+          "meta": {
+            "function_calls": 2,
+            "intent": "action",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 0.8,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly states that registration is possible and lists the prerequisites, but it adds unnecessary details about the course and assumes all prerequisites are met without confirming."
+          }
+        },
+        "plain_rag": {
+          "answer": "I don't have that information.",
+          "latency_ms": 1152.8,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": false,
+            "relevance": 1.0,
+            "reason": "The answer does not provide any information about the registration status for CCE400."
+          }
+        }
+      },
+      {
+        "id": "pl_prereq_200",
+        "intent": "planning",
+        "question": "Am I eligible to take CCE200?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": {\"course_code\": \"CCE200\", \"course_name\": \"Digital Logic Design\", \"has_prerequisites\": false, \"can_enroll\": true, \"met\": [], \"missing\": []}}",
+        "hcf": {
+          "answer": "CCE200 - Digital Logic Design has no prerequisites. You can register for it without needing to fulfill any prior course requirements.",
+          "latency_ms": 1983.3,
+          "meta": {
+            "function_calls": 1,
+            "intent": "course_catalog",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly states that CCE200 has no prerequisites and confirms eligibility to enroll."
+          }
+        },
+        "plain_rag": {
+          "answer": "I don't have that information.",
+          "latency_ms": 896.6,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": false,
+            "relevance": 1.0,
+            "reason": "The answer does not provide any information regarding eligibility for CCE200."
+          }
+        }
+      },
+      {
+        "id": "pl_spec",
+        "intent": "planning",
+        "question": "Which specialization track fits me best?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": {\"top_skills\": [{\"skill\": \"operating-systems\", \"domain\": \"systems_architecture\", \"mastery\": 0.925, \"exposure\": 2.1}, {\"skill\": \"machine-learning\", \"domain\": \"ai_ml\", \"mastery\": 1.0, \"exposure\": 1.8}, {\"skill\": \"algorithms\", \"domain\": \"data\", \"mastery\": 0.877, \"exposure\": 2.0}, {\"skill\": \"digital-logic\", \"domain\": \"systems_architecture\", \"mastery\": 0.967, \"exposure\": 1.8}, {\"skill\": \"computer-architecture\", \"domain\": \"systems_architecture\", \"mastery\": 0.925, \"exposure\": 1.7}, {\"skill\": \"cybersecurity\", \"domain\": \"networks_security\", \"mastery\": 0.897, \"exposure\": 1.7}, {\"skill\": \"networking\", \"domain\": \"networks_security\", \"mastery\": 0.933, \"exposure\": 1.3}, {\"skill\": \"deep-learning\", \"domain\": \"ai_ml\", \"mastery\": 1.0, \"exposure\": 1.0}], \"domains\": [{\"domain\": \"systems_architecture\", \"label\": \"Systems & Computer Architecture\", \"proficiency\": 0.935, \"exposure\": 7.4, \"skill_count\": 5, \"strength\": 6.921}, {\"domain\": \"data\", \"label\": \"Data & Algorithms\", \"proficiency\": 0.847, \"exposure\": 4.8, \"skill_count\": 4, \"strength\": 4.064}, {\"domain\": \"networks_security\", \"label\": \"Networks & Security\", \"proficiency\": 0.906, \"exposure\": 4.3, \"skill_count\": 4, \"strength\": 3.898}, {\"domain\": \"software_engineering\", \"label\": \"Software Engineering\", \"proficiency\": 0.882, \"exposure\": 4.2, \"skill_count\": 6, \"strength\": 3.705}, {\"domain\": \"ai_ml\", \"label\": \"Artificial Intelligence & Machine Learning\", \"proficiency\": 1.0, \"exposure\": 2.8, \"skill_count\": 2, \"strength\": 2.8}, ",
+        "hcf": {
+          "answer": "Based on your skills and proficiency, the best specialization track for you is **Systems & Computer Architecture**. You have a strong demonstrated proficiency of 0.935 across five skills in this domain. \n\nHere are some details about your top specializations:\n\n1. **Systems & Computer Architecture**\n   - Proficiency: 0.935\n   - Available Next Course: EE201 - Electric Circuits I\n\n2. **Data & Algorithms**\n   - Proficiency: 0.847\n   - Available Next Course: CS301 - Algorithms\n\n3. **Networks & Security**\n   - Proficiency: 0.906\n\n4. **Software Engineering**\n   - Proficiency: 0.882\n   - Available Next Course: CS101 - Introduction to Programming\n\nYour skills align well with careers such as embedded systems developers and network architects, making this track a great fit for your future.",
+          "latency_ms": 3991.2,
+          "meta": {
+            "function_calls": 1,
+            "intent": "planning",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately identifies the best specialization track and provides relevant details consistent with the ground truth."
+          }
+        },
+        "plain_rag": {
+          "answer": "I don't have that information.",
+          "latency_ms": 1229.0,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": false,
+            "relevance": 1.0,
+            "reason": "The answer does not provide any information regarding the specialization track."
+          }
+        }
+      },
+      {
+        "id": "nav_library",
+        "intent": "campus_navigation",
+        "question": "Where is the library?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": [{\"name\": \"Main Library\", \"building\": \"Library Building\", \"floor\": \"1-3\", \"room_number\": null, \"type\": \"library\", \"description\": \"University main library with study rooms and computer lab.\", \"directions\": null}, {\"name\": \"Engineering Lab 1\", \"building\": \"Engineering Building\", \"floor\": \"2\", \"room_number\": \"201\", \"type\": \"lab\", \"description\": \"General purpose engineering lab.\", \"directions\": null}, {\"name\": \"Computer Lab 3\", \"building\": \"Science Building\", \"floor\": \"3\", \"room_number\": \"303\", \"type\": \"lab\", \"description\": \"AI and Machine Learning lab with GPU workstations.\", \"directions\": null}, {\"name\": \"Registrar Office\", \"building\": \"Admin Building\", \"floor\": \"1\", \"room_number\": \"102\", \"type\": \"office\", \"description\": \"Student registration and transcript requests.\", \"directions\": null}, {\"name\": \"Student Affairs\", \"building\": \"Admin Building\", \"floor\": \"1\", \"room_number\": \"105\", \"type\": \"office\", \"description\": \"Student support, clubs, and activities.\", \"directions\": null}, {\"name\": \"Cafeteria\", \"building\": \"Student Center\", \"floor\": \"1\", \"room_number\": null, \"type\": \"cafeteria\", \"description\": \"Main campus cafeteria open 8AM-6PM.\", \"directions\": null}, {\"name\": \"Auditorium\", \"building\": \"Main Building\", \"floor\": \"1\", \"room_number\": null, \"type\": \"lecture_hall\", \"description\": \"Capacity 500 seats for lectures and events.\", \"directions\": null}, {\"name\": \"Dean's Office - Engineering\", \"building\": \"Engineering Building\", \"floor\": \"3\", \"room_number\": \"3",
+        "hcf": {
+          "answer": "The library is located in the Library Building, spanning floors 1 to 3. It's the main library of the university and includes study rooms and a computer lab.",
+          "latency_ms": 3085.2,
+          "meta": {
+            "function_calls": 1,
+            "intent": "campus_navigation",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately describes the location and features of the library as per the ground truth."
+          }
+        },
+        "plain_rag": {
+          "answer": "I don't have that information.",
+          "latency_ms": 1018.5,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": false,
+            "relevance": 1.0,
+            "reason": "The answer does not provide the location of the library as required."
+          }
+        }
+      },
+      {
+        "id": "nav_registrar",
+        "intent": "campus_navigation",
+        "question": "Where is the registrar's office?",
+        "rag_reachable": false,
+        "ground_truth": "{\"success\": true, \"data\": [{\"name\": \"Main Library\", \"building\": \"Library Building\", \"floor\": \"1-3\", \"room_number\": null, \"type\": \"library\", \"description\": \"University main library with study rooms and computer lab.\", \"directions\": null}, {\"name\": \"Engineering Lab 1\", \"building\": \"Engineering Building\", \"floor\": \"2\", \"room_number\": \"201\", \"type\": \"lab\", \"description\": \"General purpose engineering lab.\", \"directions\": null}, {\"name\": \"Computer Lab 3\", \"building\": \"Science Building\", \"floor\": \"3\", \"room_number\": \"303\", \"type\": \"lab\", \"description\": \"AI and Machine Learning lab with GPU workstations.\", \"directions\": null}, {\"name\": \"Registrar Office\", \"building\": \"Admin Building\", \"floor\": \"1\", \"room_number\": \"102\", \"type\": \"office\", \"description\": \"Student registration and transcript requests.\", \"directions\": null}, {\"name\": \"Student Affairs\", \"building\": \"Admin Building\", \"floor\": \"1\", \"room_number\": \"105\", \"type\": \"office\", \"description\": \"Student support, clubs, and activities.\", \"directions\": null}, {\"name\": \"Cafeteria\", \"building\": \"Student Center\", \"floor\": \"1\", \"room_number\": null, \"type\": \"cafeteria\", \"description\": \"Main campus cafeteria open 8AM-6PM.\", \"directions\": null}, {\"name\": \"Auditorium\", \"building\": \"Main Building\", \"floor\": \"1\", \"room_number\": null, \"type\": \"lecture_hall\", \"description\": \"Capacity 500 seats for lectures and events.\", \"directions\": null}, {\"name\": \"Dean's Office - Engineering\", \"building\": \"Engineering Building\", \"floor\": \"3\", \"room_number\": \"3",
+        "hcf": {
+          "answer": "The Registrar's Office is located in the Admin Building, on the 1st floor, room 102. This office handles student registration and transcript requests.",
+          "latency_ms": 2351.0,
+          "meta": {
+            "function_calls": 1,
+            "intent": "campus_navigation",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately provides the location and function of the Registrar's Office as per the ground truth."
+          }
+        },
+        "plain_rag": {
+          "answer": "I don't have that information.",
+          "latency_ms": 1462.0,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.0,
+            "hallucinated": false,
+            "relevance": 1.0,
+            "reason": "The answer does not provide the location of the registrar's office as required."
+          }
+        }
+      },
+      {
+        "id": "po_adddrop",
+        "intent": "policy_procedure",
+        "question": "When is the add/drop period and what happens to a dropped course?",
+        "rag_reachable": true,
+        "ground_truth": "Add/drop is the first two weeks of the semester (15-26 September 2025 in Fall, 2-13 February 2026 in Spring). A course dropped during add/drop disappears from the record entirely and does not appear on the transcript.",
+        "hcf": {
+          "answer": "The add/drop period occurs during the first two weeks of each semester. For Spring 2026, this period is from February 2 to February 13, 2026. During this time, students can add or drop courses freely through the student portal, and any dropped course will disappear from their record entirely, as if it was never taken, and will not appear on the transcript.\n\nAfter the add/drop period, students can withdraw from a course until the withdrawal deadline (April 3, 2026, for Spring 2026). A withdrawn course will be recorded with a grade of \"W\" on the transcript, which does not affect the GPA but indicates that the course was attempted and then dropped.\n\nIt's important to note that dropping a course during the add/drop period usually results in a tuition refund according to a sliding schedule, while withdrawing after that period generally does not refund tuition, as the seat was already committed.",
+          "latency_ms": 11395.6,
+          "meta": {
+            "function_calls": 3,
+            "intent": "policy_procedure",
+            "sources": 2
+          },
+          "judge": {
+            "accuracy": 0.8,
+            "hallucinated": true,
+            "relevance": 5.0,
+            "reason": "The answer correctly describes the add/drop period and the outcome of dropping a course, but it incorrectly includes details about withdrawal and tuition refunds that are not in the ground truth."
+          }
+        },
+        "plain_rag": {
+          "answer": "The add/drop period is during the first two weeks of each semester: from 15-26 September 2025 in Fall and from 2-13 February 2026 in Spring. During this period, students may drop courses freely, and a course dropped during add/drop disappears from the record entirely, as if it was never taken, and does not appear on the transcript.",
+          "latency_ms": 2800.5,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately reflects the add/drop period and the consequences of dropping a course."
+          }
+        }
+      },
+      {
+        "id": "po_withdraw",
+        "intent": "policy_procedure",
+        "question": "What is the withdrawal deadline and how does withdrawing show on my transcript?",
+        "rag_reachable": true,
+        "ground_truth": "A student may withdraw after add/drop until the withdrawal deadline (14 November 2025 in Fall, 3 April 2026 in Spring). A withdrawn course is recorded as 'W', which carries no quality points and does not affect GPA but shows the course was attempted.",
+        "hcf": {
+          "answer": "The withdrawal deadline for the Spring 2026 semester is April 3, 2026. If you withdraw from a course by this date, it will be recorded on your transcript with a grade of \"W.\" This \"W\" indicates that the course was attempted but does not affect your GPA, as it carries no quality points. \n\nWithdrawing from a course is different from dropping it during the add/drop period, where a dropped course does not appear on your transcript at all. If you need more details about the process or implications, it's advisable to consult your academic advisor.",
+          "latency_ms": 24058.8,
+          "meta": {
+            "function_calls": 3,
+            "intent": "policy_procedure",
+            "sources": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately provides the withdrawal deadline and explains how it appears on the transcript."
+          }
+        },
+        "plain_rag": {
+          "answer": "The withdrawal deadline is 14 November 2025 in Fall and 3 April 2026 in Spring. When a student withdraws from a course, it is recorded with a grade of \"W\" on the transcript. The \"W\" carries no quality points and does not affect GPA, but it does show that the course was attempted and dropped.",
+          "latency_ms": 2431.8,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately reflects the withdrawal deadlines and how it appears on the transcript."
+          }
+        }
+      },
+      {
+        "id": "po_probation",
+        "intent": "policy_procedure",
+        "question": "What GPA puts me on academic probation?",
+        "rag_reachable": true,
+        "ground_truth": "A cumulative GPA below 2.0 at the end of a semester places a student on academic probation.",
+        "hcf": {
+          "answer": "To avoid academic probation, students must maintain a cumulative GPA of 2.0 or above. Falling below this threshold places students on academic probation, and continued low performance may lead to suspension, dismissal, or expulsion from the university.",
+          "latency_ms": 12493.1,
+          "meta": {
+            "function_calls": 1,
+            "intent": "policy_procedure",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly states that a GPA below 2.0 results in academic probation and provides relevant context."
+          }
+        },
+        "plain_rag": {
+          "answer": "A cumulative GPA below 2.0 at the end of a semester puts a student on academic probation.",
+          "latency_ms": 1327.0,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The assistant answer is fully correct and directly addresses the question."
+          }
+        }
+      },
+      {
+        "id": "po_dismissal",
+        "intent": "policy_procedure",
+        "question": "When can a student be academically dismissed?",
+        "rag_reachable": true,
+        "ground_truth": "A student who remains below the minimum cumulative GPA (2.0) for two or more consecutive semesters, or fails to make progress while on probation, may be academically dismissed.",
+        "hcf": {
+          "answer": "A student can be academically dismissed if they fail to maintain a cumulative GPA of 2.0 or above. Falling below this threshold places the student on academic probation, and if low performance continues, it can lead to suspension, dismissal, or expulsion from the university.",
+          "latency_ms": 3266.2,
+          "meta": {
+            "function_calls": 2,
+            "intent": "policy_procedure",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 0.8,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly identifies the GPA requirement and mentions probation, but it inaccurately includes suspension and expulsion as part of the dismissal process."
+          }
+        },
+        "plain_rag": {
+          "answer": "A student may be subject to academic dismissal if they remain below the minimum cumulative GPA for two or more consecutive semesters, or if they fail to make progress while on probation. Dismissal decisions are made by the Department Head and reviewed by the Dean.",
+          "latency_ms": 2631.6,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately reflects the conditions for academic dismissal as stated in the ground truth."
+          }
+        }
+      },
+      {
+        "id": "po_grad_gpa",
+        "intent": "policy_procedure",
+        "question": "What minimum GPA do I need to graduate?",
+        "rag_reachable": true,
+        "ground_truth": "A cumulative GPA of at least 2.0 is required to graduate.",
+        "hcf": {
+          "answer": "To graduate, you need to achieve a cumulative GPA of at least 2.0. This is a common requirement across all undergraduate degrees. Additionally, some programs may require a minimum GPA in the major's core courses. If your GPA falls below this threshold, you'll need to raise it, typically by repeating courses with low grades, before you can be conferred your degree.",
+          "latency_ms": 4034.3,
+          "meta": {
+            "function_calls": 2,
+            "intent": "general",
+            "sources": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly states the minimum GPA required to graduate and provides relevant additional information."
+          }
+        },
+        "plain_rag": {
+          "answer": "You need to achieve a cumulative GPA of at least 2.0 to graduate.",
+          "latency_ms": 1124.6,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly states the minimum GPA required to graduate."
+          }
+        }
+      },
+      {
+        "id": "po_grades",
+        "intent": "policy_procedure",
+        "question": "How are letter grades converted to quality points?",
+        "rag_reachable": true,
+        "ground_truth": "On the 4.0 scale: A = 4.0, A- = 3.7, B+ = 3.3, B = 3.0, B- = 2.7, C+ = 2.3, C = 2.0, C- = 1.7, D+ = 1.3, D = 1.0, F = 0.0.",
+        "hcf": {
+          "answer": "The conversion of letter grades to quality points at the university is as follows:\n\n- A+/A: 4.0\n- A-: 3.7\n- B+: 3.3\n- B: 3.0\n- B-: 2.7\n- C+: 2.3\n- C: 2.0\n- C-: 1.7\n- D+: 1.3\n- D: 1.0\n- D-: 0.7\n- F: 0.0\n\nThis scale is used to calculate your GPA based on the grades you receive in your courses.",
+          "latency_ms": 3767.7,
+          "meta": {
+            "function_calls": 1,
+            "intent": "general",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 0.9,
+            "hallucinated": true,
+            "relevance": 5.0,
+            "reason": "The answer includes an incorrect quality point for D-, which is not mentioned in the ground truth."
+          }
+        },
+        "plain_rag": {
+          "answer": "Letter grades are converted to quality points as follows: A = 4.0, A- = 3.7, B+ = 3.3, B = 3.0, B- = 2.7, C+ = 2.3, C = 2.0, C- = 1.7, D+ = 1.3, D = 1.0, and F = 0.0.",
+          "latency_ms": 2350.1,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately lists the conversion of letter grades to quality points as per the ground truth."
+          }
+        }
+      },
+      {
+        "id": "po_deans_list",
+        "intent": "policy_procedure",
+        "question": "What do I need for the Dean's List?",
+        "rag_reachable": true,
+        "ground_truth": "The Dean's List recognizes students who earn a semester GPA of 3.5 or higher while carrying a full course load with no failing or incomplete grades.",
+        "hcf": {
+          "answer": "To be eligible for the Dean's List, you need to achieve a semester GPA of 3.5 or higher while carrying a full course load, and you must not have any failing or incomplete grades. This recognition is awarded each semester to students who meet these criteria.",
+          "latency_ms": 3651.3,
+          "meta": {
+            "function_calls": 2,
+            "intent": "policy_procedure",
+            "sources": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately reflects the criteria for the Dean's List as stated in the ground truth."
+          }
+        },
+        "plain_rag": {
+          "answer": "To be recognized on the Dean's List, a student must earn a semester GPA of 3.5 or higher while carrying a full course load with no failing or incomplete grades.",
+          "latency_ms": 1598.3,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately reflects the criteria for the Dean's List as stated in the ground truth."
+          }
+        }
+      },
+      {
+        "id": "po_attendance",
+        "intent": "policy_procedure",
+        "question": "How many classes can I miss before it affects me?",
+        "rag_reachable": true,
+        "ground_truth": "Missing more than the allowed proportion of sessions (commonly about twenty percent) may bar a student from sitting the final exam or result in a failing grade, at the professor's discretion.",
+        "hcf": {
+          "answer": "According to the attendance policy, regular attendance is required in all courses. Students are expected to attend all scheduled lectures, labs, and tutorials. If a student misses more than the allowed proportion of a course's sessions, which is commonly set at about 20% of scheduled meetings, they may be barred from sitting the final examination or may receive a failing grade at the professor's discretion.\n\nBoth excused and unexcused absences count toward this limit, although excused absences may be treated more leniently for make-up purposes. It's important to check the specific attendance expectations stated in each course syllabus, as they may vary.",
+          "latency_ms": 4539.4,
+          "meta": {
+            "function_calls": 2,
+            "intent": "planning",
+            "sources": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately reflects the ground truth regarding attendance policies and consequences for missing classes."
+          }
+        },
+        "plain_rag": {
+          "answer": "You may miss more than the allowed proportion of a course's sessions, commonly set at about twenty percent of scheduled meetings, before it affects you. If you exceed this limit, you may be barred from sitting the final examination or may receive a failing grade in the course, at the professor's discretion. The exact limit and its consequences are stated in each syllabus.",
+          "latency_ms": 2348.6,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately reflects the ground truth regarding class attendance and its consequences."
+          }
+        }
+      },
+      {
+        "id": "po_grad_apply",
+        "intent": "policy_procedure",
+        "question": "What is the deadline to apply for graduation this year?",
+        "rag_reachable": true,
+        "ground_truth": "The graduation application must be submitted to the Registrar's Office by 13 March 2026 for the 2025-2026 year.",
+        "hcf": {
+          "answer": "The deadline to apply for graduation for the 2025-2026 academic year is **March 13, 2026**. The graduation ceremony will be held in late June 2026, after final grades are posted and faculty approval is complete.",
+          "latency_ms": 3575.6,
+          "meta": {
+            "function_calls": 2,
+            "intent": "policy_procedure",
+            "sources": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The assistant answer correctly states the deadline and is directly relevant to the question."
+          }
+        },
+        "plain_rag": {
+          "answer": "The deadline to apply for graduation for the 2025-2026 year is 13 March 2026.",
+          "latency_ms": 1082.7,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly states the deadline as per the ground truth."
+          }
+        }
+      },
+      {
+        "id": "po_repeat",
+        "intent": "policy_procedure",
+        "question": "If I repeat a course, which grade counts toward my GPA?",
+        "rag_reachable": true,
+        "ground_truth": "When a course is repeated, the most recent grade is used in the cumulative GPA, though all attempts remain visible on the transcript.",
+        "hcf": {
+          "answer": "When you repeat a course, the most recent grade you earn will be used in the calculation of your cumulative GPA, even if that new grade is lower than the previous one. However, all attempts will still appear on your official transcript, along with a notation indicating that the course was repeated. It's important to note that credit for the course is counted only once toward your degree.\n\nIf you have any more questions about this or need further clarification, just let me know!",
+          "latency_ms": 4105.1,
+          "meta": {
+            "function_calls": 2,
+            "intent": "personal_academic",
+            "sources": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately reflects the ground truth regarding GPA calculation for repeated courses."
+          }
+        },
+        "plain_rag": {
+          "answer": "When a course is repeated, the most recent grade replaces the previous one in the cumulative GPA calculation, even if the new grade is lower. However, all attempts remain visible on the official transcript with their grades, and only the latest attempt contributes quality points to the GPA.",
+          "latency_ms": 1685.9,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 0.9,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly states that the most recent grade is used for GPA calculation and that all attempts are visible on the transcript, but it inaccurately implies that a lower grade can replace a higher one."
+          }
+        }
+      },
+      {
+        "id": "po_incomplete",
+        "intent": "policy_procedure",
+        "question": "What does an Incomplete (I) grade mean?",
+        "rag_reachable": true,
+        "ground_truth": "An 'I' (Incomplete) is given when coursework is unfinished for a documented reason and must be completed by a set deadline, after which it converts to the earned grade or to F.",
+        "hcf": {
+          "answer": "An Incomplete (I) grade is assigned when coursework is unfinished due to a documented reason. Students must complete the required work by a set deadline. If the work is not completed by that deadline, the Incomplete grade will convert to the earned grade or to an F. This grade does not carry any quality points and does not affect the GPA until it is resolved.",
+          "latency_ms": 3728.3,
+          "meta": {
+            "function_calls": 2,
+            "intent": "general",
+            "sources": 2
+          },
+          "judge": {
+            "accuracy": 0.9,
+            "hallucinated": true,
+            "relevance": 5.0,
+            "reason": "The answer includes information about quality points and GPA that is not mentioned in the ground truth."
+          }
+        },
+        "plain_rag": {
+          "answer": "An Incomplete (I) grade is given when coursework is unfinished for a documented reason. It must be completed by a set deadline, after which it converts to the earned grade or to an F if not completed.",
+          "latency_ms": 1495.2,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The assistant's answer fully aligns with the ground truth definition of an Incomplete grade."
+          }
+        }
+      },
+      {
+        "id": "po_fyp",
+        "intent": "policy_procedure",
+        "question": "What capstone do CCE students need to graduate?",
+        "rag_reachable": true,
+        "ground_truth": "CCE engineering students must complete both parts of the Final Year Project: CCE400 Final Year Project I and CCE410 Final Year Project II.",
+        "hcf": {
+          "answer": "To graduate from the Computer and Communications Engineering (CCE) program, students need to complete two capstone courses:\n\n1. **CCE400 - Final Year Project I** (3 credits) offered in the Fall semester.\n2. **CCE410 - Final Year Project II** (3 credits) offered in the Spring semester.\n\nThese projects are essential for demonstrating the knowledge and skills acquired throughout the program.",
+          "latency_ms": 4189.0,
+          "meta": {
+            "function_calls": 2,
+            "intent": "course_catalog",
+            "sources": 0
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly identifies the required capstone courses for CCE students."
+          }
+        },
+        "plain_rag": {
+          "answer": "CCE students need to complete the capstone project, which consists of CCE400 Final Year Project I and CCE410 Final Year Project II, to graduate. Both courses must be passed as the capstone is a graduation requirement that cannot be waived.",
+          "latency_ms": 1892.0,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately describes the capstone requirements for CCE students as stated in the ground truth."
+          }
+        }
+      },
+      {
+        "id": "po_minpass",
+        "intent": "policy_procedure",
+        "question": "What is the minimum passing grade for most courses?",
+        "rag_reachable": true,
+        "ground_truth": "D (1.0) is the minimum passing grade for most courses; some core courses require a minimum grade of C to satisfy a prerequisite.",
+        "hcf": {
+          "answer": "The minimum passing grade for most courses at the university is a \"D,\" which corresponds to 1.0 on the 4.0 GPA scale. However, some core courses may require a minimum grade of \"C\" to satisfy prerequisites.",
+          "latency_ms": 4691.4,
+          "meta": {
+            "function_calls": 2,
+            "intent": "general",
+            "sources": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately reflects the minimum passing grade and additional requirements for core courses."
+          }
+        },
+        "plain_rag": {
+          "answer": "The minimum passing grade for most courses is D.",
+          "latency_ms": 921.2,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly states the minimum passing grade as D."
+          }
+        }
+      },
+      {
+        "id": "po_w_gpa",
+        "intent": "policy_procedure",
+        "question": "Does a withdrawal (W) hurt my GPA?",
+        "rag_reachable": true,
+        "ground_truth": "No. A 'W' carries no quality points and does not affect GPA, though it appears on the transcript.",
+        "hcf": {
+          "answer": "Withdrawing from a course will result in a grade of \"W\" on your transcript, which does not carry any quality points and does not affect your GPA. However, it does indicate that you attempted the course but decided to drop it. It's important to be aware of the withdrawal deadlines and to consult with your advisor before making this decision, as it can impact your course load and financial aid status.",
+          "latency_ms": 3817.3,
+          "meta": {
+            "function_calls": 2,
+            "intent": "personal_academic",
+            "sources": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer correctly states that a 'W' does not affect GPA and provides relevant context."
+          }
+        },
+        "plain_rag": {
+          "answer": "No, a grade of \"W\" (Withdrawn) does not affect your GPA as it carries no quality points. However, it will appear on your transcript.",
+          "latency_ms": 1373.8,
+          "meta": {
+            "chunks_retrieved": 2
+          },
+          "judge": {
+            "accuracy": 1.0,
+            "hallucinated": false,
+            "relevance": 5.0,
+            "reason": "The answer accurately reflects the ground truth regarding the impact of a 'W' on GPA."
+          }
+        }
+      }
+    ]
+  },
+  "router": {
+    "n": 23,
+    "accuracy": 0.8261,
+    "macro_f1": 0.8345,
+    "labels": [
+      "personal_academic",
+      "planning",
+      "action",
+      "course_catalog",
+      "policy_procedure",
+      "campus_navigation",
+      "smalltalk"
+    ],
+    "confusion": [
+      [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        2,
+        1,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        3,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3
+      ]
+    ],
+    "per_intent_f1": {
+      "personal_academic": 0.8889,
+      "planning": 0.6667,
+      "action": 0.5714,
+      "course_catalog": 0.8571,
+      "policy_procedure": 0.8571,
+      "campus_navigation": 1.0,
+      "smalltalk": 1.0
+    },
+    "records": [
+      {
+        "query": "show me my grade point average",
+        "gold": "personal_academic",
+        "pred": "personal_academic",
+        "confidence": 0.81,
+        "method": "lexical",
+        "correct": true
+      },
+      {
+        "query": "do I owe any money on my account",
+        "gold": "personal_academic",
+        "pred": "personal_academic",
+        "confidence": 0.456,
+        "method": "embedding",
+        "correct": true
+      },
+      {
+        "query": "which classes do I have on Monday",
+        "gold": "personal_academic",
+        "pred": "personal_academic",
+        "confidence": 0.567,
+        "method": "embedding",
+        "correct": true
+      },
+      {
+        "query": "how did I do last semester",
+        "gold": "personal_academic",
+        "pred": "personal_academic",
+        "confidence": 0.652,
+        "method": "embedding",
+        "correct": true
+      },
+      {
+        "query": "what classes am I allowed to enroll in",
+        "gold": "planning",
+        "pred": "action",
+        "confidence": 0.94,
+        "method": "lexical",
+        "correct": false
+      },
+      {
+        "query": "how long until I finish my degree",
+        "gold": "planning",
+        "pred": "planning",
+        "confidence": 0.608,
+        "method": "embedding",
+        "correct": true
+      },
+      {
+        "query": "what should I study to specialize in AI",
+        "gold": "planning",
+        "pred": "planning",
+        "confidence": 0.784,
+        "method": "lexical",
+        "correct": true
+      },
+      {
+        "query": "is CCE310 something I can take yet",
+        "gold": "planning",
+        "pred": "course_catalog",
+        "confidence": 0.562,
+        "method": "embedding",
+        "correct": false
+      },
+      {
+        "query": "please enroll me in the operating systems course",
+        "gold": "action",
+        "pred": "action",
+        "confidence": 0.94,
+        "method": "lexical",
+        "correct": true
+      },
+      {
+        "query": "take me out of my math class",
+        "gold": "action",
+        "pred": "action",
+        "confidence": 0.461,
+        "method": "embedding",
+        "correct": true
+      },
+      {
+        "query": "add the database systems course to my schedule",
+        "gold": "action",
+        "pred": "personal_academic",
+        "confidence": 0.81,
+        "method": "lexical",
+        "correct": false
+      },
+      {
+        "query": "what topics does the computer networks course cover",
+        "gold": "course_catalog",
+        "pred": "course_catalog",
+        "confidence": 0.565,
+        "method": "embedding",
+        "correct": true
+      },
+      {
+        "query": "how many credit hours is the AI course worth",
+        "gold": "course_catalog",
+        "pred": "course_catalog",
+        "confidence": 0.555,
+        "method": "embedding",
+        "correct": true
+      },
+      {
+        "query": "list the courses offered by the computer engineering department",
+        "gold": "course_catalog",
+        "pred": "course_catalog",
+        "confidence": 0.588,
+        "method": "embedding",
+        "correct": true
+      },
+      {
+        "query": "what is the procedure to get an official transcript",
+        "gold": "policy_procedure",
+        "pred": "policy_procedure",
+        "confidence": 0.539,
+        "method": "embedding",
+        "correct": true
+      },
+      {
+        "query": "until when can I drop a class without penalty",
+        "gold": "policy_procedure",
+        "pred": "action",
+        "confidence": 0.888,
+        "method": "lexical",
+        "correct": false
+      },
+      {
+        "query": "what are the rules if I miss too many lectures",
+        "gold": "policy_procedure",
+        "pred": "policy_procedure",
+        "confidence": 0.538,
+        "method": "embedding",
+        "correct": true
+      },
+      {
+        "query": "how do I apply for financial aid",
+        "gold": "policy_procedure",
+        "pred": "policy_procedure",
+        "confidence": 0.596,
+        "method": "embedding",
+        "correct": true
+      },
+      {
+        "query": "which floor is the cafeteria on",
+        "gold": "campus_navigation",
+        "pred": "campus_navigation",
+        "confidence": 0.704,
+        "method": "embedding",
+        "correct": true
+      },
+      {
+        "query": "how do I get to the admissions building",
+        "gold": "campus_navigation",
+        "pred": "campus_navigation",
+        "confidence": 0.644,
+        "method": "embedding",
+        "correct": true
+      },
+      {
+        "query": "hey there",
+        "gold": "smalltalk",
+        "pred": "smalltalk",
+        "confidence": 0.81,
+        "method": "lexical",
+        "correct": true
+      },
+      {
+        "query": "thanks a lot for the help",
+        "gold": "smalltalk",
+        "pred": "smalltalk",
+        "confidence": 0.758,
+        "method": "lexical",
+        "correct": true
+      },
+      {
+        "query": "what kinds of things can you help me with",
+        "gold": "smalltalk",
+        "pred": "smalltalk",
+        "confidence": 0.487,
+        "method": "embedding",
+        "correct": true
+      }
+    ]
+  }
+}
